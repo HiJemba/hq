@@ -643,14 +643,13 @@
       `<a href="#workforce"${d.workforce && d.workforce.emergency_stop ? ` class="alarm"` : ""}>${esc(t.wf_title)}</a>` +
       (d.recipients && !viewer() ? `<a href="#recipients">${esc(t.recipients)}</a>` : "") + "</nav>" : "";
     const who = me ? `<span class="whoami">${esc(t.signed_in_as)}: <strong>${esc(actor())}</strong>${localStorage.getItem(NAME_KEY) ? ` <small>(@${esc(me.login)})</small>` : ""}${viewer() ? ` <span class="badge">${lang === "tr" ? "İnceleme" : "Review"}</span>` : ""} <button type="button" class="ghost" data-logout>${esc(t.logout)}</button></span>` : "";
-    const stampTxt = updatedAt ? ` · ${esc(t.updated)} ${updatedAt.toLocaleTimeString(lang === "tr" ? "tr-TR" : "en-CA", {hour: "2-digit", minute: "2-digit"})} (${esc(t.auto_refresh)})` : "";
-    $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span><div><h1>${esc(t.title)}</h1><p>${esc(t.web_sub)}${stampTxt}</p></div></div>` +
+    $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span></div>` +
       `${links}${who}<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
     document.documentElement.lang = lang;
   }
 
   function loginView(message) {
-    $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span><div><h1>${esc(t.title)}</h1><p>${esc(t.web_sub)}</p></div></div>` +
+    $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span></div>` +
       `<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
     const tr = lang === "tr";
     const isViewer = viewer();
