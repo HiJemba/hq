@@ -7,3 +7,4 @@ signs in with their own GitHub account, and the page reads the private HiJemba
 repositories directly from GitHub with that person's access.
 
 Source of truth: `web/` in HiJemba/hijemba-hq. Copy changes from there to this repository.
+
