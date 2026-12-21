@@ -26,7 +26,10 @@
   const REFRESH_MS = 90000;
   const TOKEN_KEY = "hq-web-token";
   const LANG_KEY = "hq-web-lang";
-  const NAME_KEY = "hq-web-name";  // who is using this device (e.g. Melike on Cem's account); shown in records
+  const NAME_KEY = "hq-web-name";
+  const ROLE_KEY = "hq-web-role";  // "viewer" = read-only reviewer who sends suggestions to Cem
+  const SUGGEST_LABEL = "hq-oneri";
+  const VIEWER_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=HiJemba%20HQ%20inceleme&description=Read-only%20HQ%20web%20panel&expires_in=90&contents=read&issues=write&pull_requests=read&checks=read";  // who is using this device (e.g. Melike on Cem's account); shown in records
   const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow&description=HiJemba%20HQ%20web%20panel";
   const TOKEN_RE = /^(ghp_|github_pat_|gho_|ghu_)[A-Za-z0-9_]{20,255}$/;
   const OUTCOMES = {approve: ["karar:onaylandi", "Onaylandı"], reject: ["karar:reddedildi", "Reddedildi"], answer: ["karar:yanitlandi", "Yanıtlandı"]};
@@ -47,6 +50,7 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const link = (url, label) => (url && String(url).startsWith("https://github.com/"))
     ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
+  const viewer = () => localStorage.getItem(ROLE_KEY) === "viewer";
   const actor = () => (localStorage.getItem(NAME_KEY) || "").trim() || ((me && me.name) ? me.name.trim().split(/\s+/)[0] : (me && me.login)) || "?";
   const b64encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
   const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(String(b64 || "").replace(/\s/g, "")), c => c.charCodeAt(0)));
@@ -197,6 +201,54 @@
             log: (v.log || []).filter(e => e && typeof e === "object").slice(0, 50)};
   }
 
+  // Suggestions from a read-only reviewer (Melike) live as comments on one hijemba-hq issue
+  // labelled hq-oneri, each with a machine-readable marker. Latest per PR/decision wins.
+  const SUGGEST_RE = /<!-- hq-suggestion (\{[^\n]*?\}) -->/;
+  async function fetchSuggestions() {
+    const issues = await gh(`repos/${REPORT_REPO}/issues?labels=${SUGGEST_LABEL}&state=open&per_page=5`);
+    const issue = issues.find(x => !x.pull_request);
+    if (!issue) return {issue: null, items: {}};
+    const items = {};
+    const last = Math.max(1, Math.ceil((issue.comments || 0) / 100));
+    for (let page = Math.max(1, last - 1); page <= last; page++) {
+      for (const c of await gh(`repos/${REPORT_REPO}/issues/${issue.number}/comments?per_page=100&page=${page}`)) {
+        const m = SUGGEST_RE.exec(c.body || ""); if (!m) continue;
+        let v; try { v = JSON.parse(m[1]); } catch (_) { continue; }
+        if (!v || typeof v.key !== "string") continue;
+        items[v.key] = {vote: ["approve", "reject", "note"].includes(v.vote) ? v.vote : "note", by: String(v.by || "").slice(0, 40),
+                        note: String(v.note || "").slice(0, 1000), at: c.created_at, url: c.html_url};
+      }
+    }
+    return {issue: issue.number, items};
+  }
+
+  async function suggest(key, label, vote, note) {
+    const s = (data && data.suggestions) || {};
+    if (!s.issue) throw new Error(lang === "tr" ? "Öneri kaydı bulunamadı (hq-oneri etiketli açık kayıt yok)." : "Suggestion issue not found.");
+    const who = actor();
+    const words = {approve: "Onaylansın", reject: "Reddedilsin", note: "Not"};
+    const marker = JSON.stringify({key, vote, by: who, note: note.slice(0, 1000)}).replace(/-->/g, "--\\u003e");
+    const body = `<!-- hq-suggestion ${marker} -->\n**${who} → Cem:** ${words[vote]} · ${label}` +
+      (note ? "\n\n" + note.split("\n").map(l => "> " + l).join("\n") : "") + "\n\n_HQ web paneli (inceleme)_";
+    await gh(`repos/${REPORT_REPO}/issues/${s.issue}/comments`, {method: "POST", body: {body}});
+  }
+
+  function suggestionHtml(key) {
+    const x = data && data.suggestions && data.suggestions.items[key];
+    if (!x) return "";
+    const word = {approve: lang === "tr" ? "Onaylansın" : "Approve", reject: lang === "tr" ? "Reddedilsin" : "Reject", note: lang === "tr" ? "Not" : "Note"}[x.vote];
+    return `<p class="suggest ${x.vote}">💬 <strong>${esc(x.by || "?")}</strong>: ${esc(word)}${x.note ? " · " + esc(x.note) : ""} ` +
+      `<small class="muted">${esc(String(x.at || "").slice(0, 16).replace("T", " "))} UTC · ${link(x.url, lang === "tr" ? "kayıt" : "record")}</small></p>`;
+  }
+
+  function suggestForm(key, label) {
+    const tr = lang === "tr";
+    return `<form class="suggestform" data-suggest="${esc(key)}" data-label="${esc(label)}"><textarea name="note" rows="2" maxlength="1000" placeholder="${tr ? "Cem'e notun (isteğe bağlı)" : "Your note to Cem (optional)"}"></textarea>` +
+      `<div class="actions"><button class="primary" type="button" data-vote="approve">${tr ? "Onaylansın derim" : "I'd approve"}</button>` +
+      `<button class="danger" type="button" data-vote="reject">${tr ? "Reddedilsin derim" : "I'd reject"}</button>` +
+      `<button class="ghost" type="button" data-vote="note">${tr ? "Sadece not gönder" : "Send note only"}</button></div></form>`;
+  }
+
   async function collect() {
     const issues = (await gh(`repos/${REPORT_REPO}/issues?labels=${REPORT_LABEL}&state=open&per_page=50`)).filter(x => !x.pull_request);
     const openIssues = await gh(`repos/${REPORT_REPO}/issues?state=open&per_page=100`);
@@ -238,13 +290,14 @@
       recent.push({agent, repo: repo.split("/")[1], number: pr.number, title: pr.title, url: pr.html_url, merged, closed_at: pr.merged_at || pr.closed_at});
     }));
     recent.sort((a, b) => String(b.closed_at).localeCompare(String(a.closed_at)));
-    const [decisions, recipients, workforce, usage] = await Promise.all([
+    const [suggestions, decisions, recipients, workforce, usage] = await Promise.all([
+      fetchSuggestions().catch(() => ({issue: null, items: {}})),
       fetchDecisions().catch(() => []),
       readData(RECIPIENTS_PATH, {recipients: []}).then(r => (r.value.recipients || []).map(x => typeof x === "string" ? {name: "", email: x} : x).filter(x => x && x.email)).catch(() => null),
       readData(STATE_PATH, null).then(r => r.value ? normState(r.value) : {emergency_stop: false, stopped: [], log: []}).catch(() => null),
       readData(USAGE_PATH, null).then(r => r.value).catch(() => null),
     ]);
-    return {status: "ok", reports, pulls, tasks, agent_stats: stats, recent, decisions, recipients, workforce, usage};
+    return {status: "ok", reports, pulls, tasks, agent_stats: stats, recent, decisions, recipients, workforce, usage, suggestions};
   }
 
   // ---------- writes (ports of PullRequestActions, DecisionActions, AgentTasks, RecipientStore, WorkforceStore) ----------
@@ -421,9 +474,9 @@
     const item = (href, label, count, cls) => `<a href="#${href}"${cls ? ` class="${cls}"` : ""}>${esc(label)}${count ? ` <b>${count}</b>` : ""}</a>`;
     return `<nav class="secnav" aria-label="${esc(t.nav_label)}">` +
       item("team", t.team + (running ? ` · ${running} ${t.nav_running}` : ""), 0, running ? "on" : "") +
-      item("review", t.review_title, waiting) + item("decisions", t.decisions, pending) + item("new-order", t.new_order) +
+      item("review", t.review_title, waiting) + item("decisions", t.decisions, pending) + (viewer() ? "" : item("new-order", t.new_order)) +
       item("workforce", t.wf_title) + item("reports", t.agent_reports) + item("decision-log", t.decision_log) +
-      (d.recipients ? item("recipients", t.recipients) : "") + "</nav>";
+      (d.recipients && !viewer() ? item("recipients", t.recipients) : "") + "</nav>";
   }
 
   function teamPanel(d) {
@@ -450,8 +503,8 @@
         `<a class="back" href="#team">✕ ${esc(t.close_detail)}</a></div><h4>${esc(t.latest_report)}</h4><p>${esc(report.summary || t.never)} ${report.issue_url ? link(report.last_report_url || report.issue_url, t.open_report) : ""}</p>` +
         `<div class="fields"><div><h4>${esc(t.agent_prs)}</h4><ul>${prItems}</ul></div><div><h4>${esc(t.agent_tasks)}</h4><ul>${taskItems}</ul></div>` +
         `<div><h4>${esc(t.recent_done)} (${st.merged} ${esc(t.approved)}, ${st.rejected} ${esc(t.rejected)})</h4><ul>${done}</ul></div></div>` +
-        `<h4>${esc(t.write_agent)}</h4><form class="taskform" data-agent-task="${agent}"><textarea name="text" rows="3" maxlength="5000" required></textarea>` +
-        `<p class="sub">${esc(t.write_hint)}</p><button class="primary" type="submit">${esc(t.send)}</button></form></section>`);
+        (viewer() ? "" : `<h4>${esc(t.write_agent)}</h4><form class="taskform" data-agent-task="${agent}"><textarea name="text" rows="3" maxlength="5000" required></textarea>` +
+        `<p class="sub">${esc(t.write_hint)}</p><button class="primary" type="submit">${esc(t.send)}</button></form>`) + `</section>`);
     }
     const running = d.reports.filter(r => r.running).map(r => r.agent);
     const status = running.length ? `<p class="livebar on"><span class="dot"></span>${esc(t.running_now)}: <strong>${esc(running.join(", "))}</strong></p>`
@@ -475,8 +528,10 @@
         `<small>${esc(p.repo)} #${p.number} · ${link(p.url, t.view_github)}</small></div></div>${badge}</div><div class="fields">${fields}</div>` +
         `<h4>${esc(t.code_change)} · ${p.files_changed || 0} ${esc(t.files)} <span class="plus">+${p.additions || 0}</span> <span class="minus">−${p.deletions || 0}</span></h4>${diffs}` +
         (p.conflict ? `<p class="notice conflictnote">${esc(t.conflict_hint)}</p>` : "") +
-        `<div class="actions"><button class="primary" data-pr-action="merge" ${attrs}${mergeAttrs}>${esc(t.merge)}</button>` +
-        `<button class="danger" data-pr-action="close" ${attrs}>${esc(t.close_pr)}</button></div></article>`;
+        suggestionHtml(`pr:${p.full_repo}#${p.number}`) +
+        (viewer() ? suggestForm(`pr:${p.full_repo}#${p.number}`, `${p.repo} #${p.number} ${p.title}`)
+          : `<div class="actions"><button class="primary" data-pr-action="merge" ${attrs}${mergeAttrs}>${esc(t.merge)}</button>` +
+            `<button class="danger" data-pr-action="close" ${attrs}>${esc(t.close_pr)}</button></div>`) + `</article>`;
     }).join("") || `<p class="notice">${esc(t.no_agent_prs)}</p>`;
     return `<section class="panel review" id="review"><h2 class="withcount">${esc(t.review_title)}${remaining(prs.length)}</h2><p class="sub">${esc(t.review_sub)}</p>${cards}</section>`;
   }
@@ -489,9 +544,10 @@
       if (x.proposal) fields += `<div><h4>${esc(t.proposal)}</h4>${paras(x.proposal)}</div>`;
       return `<article class="prcard decision"><div class="prtop"><div class="who"><span class="av">${who}</span><div><h3>${link(x.url, `#${x.number} · ${x.title}`)}</h3>` +
         `<small>${esc(t.proposer)}: ${who} · ${esc(String(x.created_at || "").slice(0, 10))}</small></div></div></div><div class="fields">${fields}</div>` +
+        suggestionHtml(`karar:${x.number}`) + (viewer() ? suggestForm(`karar:${x.number}`, `karar #${x.number} ${x.title}`) :
         `<form class="decisionform" data-decision="${Number(x.number)}"><textarea name="note" rows="2" maxlength="3000" placeholder="${esc(t.decision_note)}" aria-label="${esc(t.note)}"></textarea>` +
         `<div class="actions"><button class="primary" type="button" data-outcome="approve">${esc(t.approve_d)}</button>` +
-        `<button class="danger" type="button" data-outcome="reject">${esc(t.reject_d)}</button><button class="ghost" type="button" data-outcome="answer">${esc(t.answer_d)}</button></div></form></article>`;
+        `<button class="danger" type="button" data-outcome="reject">${esc(t.reject_d)}</button><button class="ghost" type="button" data-outcome="answer">${esc(t.answer_d)}</button></div></form>`) + `</article>`;
     }).join("") || `<p class="notice">${esc(t.decisions_none)}</p>`;
     return `<section class="panel review decisions" id="decisions"><h2 class="withcount">${esc(t.decisions)}${remaining(pending.length)}</h2>${cards}</section>`;
   }
@@ -526,11 +582,11 @@
       const agent = row[0], report = reports[agent] || {}, stopped = wf.stopped.includes(agent);
       const state = (wf.emergency_stop || stopped) ? `<span class="badge check-failing">${esc(t.wf_stopped)}</span>`
         : report.running ? `<span class="badge check-passing">${esc(t.live)}</span>` : `<span class="badge">${esc(t.wf_active)}</span>`;
-      const btn = stopped ? `<button class="ghost" type="button" data-wf="start" data-agent="${agent}">${esc(t.wf_start)}</button>`
+      const btn = viewer() ? "" : stopped ? `<button class="ghost" type="button" data-wf="start" data-agent="${agent}">${esc(t.wf_start)}</button>`
                           : `<button class="danger" type="button" data-wf="stop" data-agent="${agent}">${esc(t.wf_stop)}</button>`;
       return `<tr><td><strong>${agent}</strong></td><td>${esc(role(row))}</td><td>${esc(sched(row))}</td><td>${esc(String(report.last_report_at || t.never).slice(0, 16).replace("T", " "))}</td><td>${state}</td><td>${btn}</td></tr>`;
     }).join("");
-    const banner = wf.emergency_stop
+    const banner = viewer() ? (wf.emergency_stop ? `<div class="estop on"><strong>${esc(t.wf_emergency_on)}</strong></div>` : "") : wf.emergency_stop
       ? `<div class="estop on"><strong>${esc(t.wf_emergency_on)}</strong><button class="primary" type="button" data-wf="emergency_resume">${esc(t.wf_resume_all)}</button></div>`
       : `<div class="estop"><span>${esc(t.wf_emergency_hint)}</span><button class="danger" type="button" data-wf="emergency_stop">${esc(t.wf_emergency)}</button></div>`;
     const names = {stop: t.wf_stop, start: t.wf_start, emergency_stop: t.wf_emergency, emergency_resume: t.wf_resume_all};
@@ -575,8 +631,8 @@
     const pending = d ? d.decisions.filter(x => !x.outcome && x.state === "open").length : 0;
     const links = d ? `<nav class="toplinks"><a href="#decisions">${esc(t.decisions)}${pending ? ` <b>${pending}</b>` : ""}</a>` +
       `<a href="#workforce"${d.workforce && d.workforce.emergency_stop ? ` class="alarm"` : ""}>${esc(t.wf_title)}</a>` +
-      (d.recipients ? `<a href="#recipients">${esc(t.recipients)}</a>` : "") + "</nav>" : "";
-    const who = me ? `<span class="whoami">${esc(t.signed_in_as)}: <strong>${esc(actor())}</strong>${localStorage.getItem(NAME_KEY) ? ` <small>(@${esc(me.login)})</small>` : ""} <button type="button" class="ghost" data-logout>${esc(t.logout)}</button></span>` : "";
+      (d.recipients && !viewer() ? `<a href="#recipients">${esc(t.recipients)}</a>` : "") + "</nav>" : "";
+    const who = me ? `<span class="whoami">${esc(t.signed_in_as)}: <strong>${esc(actor())}</strong>${localStorage.getItem(NAME_KEY) ? ` <small>(@${esc(me.login)})</small>` : ""}${viewer() ? ` <span class="badge">${lang === "tr" ? "İnceleme" : "Review"}</span>` : ""} <button type="button" class="ghost" data-logout>${esc(t.logout)}</button></span>` : "";
     const stampTxt = updatedAt ? ` · ${esc(t.updated)} ${updatedAt.toLocaleTimeString(lang === "tr" ? "tr-TR" : "en-CA", {hour: "2-digit", minute: "2-digit"})} (${esc(t.auto_refresh)})` : "";
     $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span><div><h1>${esc(t.title)}</h1><p>${esc(t.web_sub)}${stampTxt}</p></div></div>` +
       `${links}${who}<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
@@ -586,19 +642,38 @@
   function loginView(message) {
     $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span><div><h1>${esc(t.title)}</h1><p>${esc(t.web_sub)}</p></div></div>` +
       `<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
-    const steps = ["login_s1", "login_s2", "login_s3", "login_s4", "login_s5"].map(k => `<li>${esc(t[k])}</li>`).join("");
+    const tr = lang === "tr";
+    const isViewer = viewer();
+    const steps = (isViewer
+      ? (tr ? ["Telefonda ya da bilgisayarda github.com'a Cem'in HiJemba hesabıyla giriş yapılmış olsun.",
+               "Aşağıdaki \"GitHub'da inceleme anahtarı oluştur\" düğmesine bas.",
+               "\"Repository access\" bölümünde \"All repositories\" seç.",
+               "\"Permissions\" bölümünde şunları seç (sayfa çoğunu hazır getirir): Contents: Read-only, Pull requests: Read-only, Issues: Read and write, Checks: Read-only. Başka hiçbir izin verme.",
+               "En alttaki yeşil \"Generate token\" düğmesine bas, github_pat_ ile başlayan anahtarı kopyala.",
+               "Bu sayfaya dön, adını ve anahtarı yaz, Giriş yap'a bas."]
+            : ["Be signed in to github.com with Cem's HiJemba account on this device.", "Press \"Create a review key on GitHub\" below.",
+               "Under \"Repository access\" choose \"All repositories\".", "Under \"Permissions\" choose: Contents Read-only, Pull requests Read-only, Issues Read and write, Checks Read-only. Nothing else.",
+               "Press the green \"Generate token\" button and copy the key that starts with github_pat_.", "Come back, enter your name and the key, press Sign in."])
+      : ["login_s1", "login_s2", "login_s3", "login_s4", "login_s5"].map(k => t[k])).map(x => `<li>${esc(x)}</li>`).join("");
+    const roles = `<div class="roles" role="radiogroup"><label class="pick"><input type="radio" name="role" value="admin"${isViewer ? "" : " checked"}><span><strong>${tr ? "Yönetici" : "Owner"}</strong> · ${tr ? "onaylar, birleştirir, iş emri açar (Cem)" : "approves, merges, opens work orders (Cem)"}</span></label>` +
+      `<label class="pick"><input type="radio" name="role" value="viewer"${isViewer ? " checked" : ""}><span><strong>${tr ? "İnceleyici" : "Reviewer"}</strong> · ${tr ? "sadece okur, önerisini Cem'e gönderir (Melike)" : "reads only, sends suggestions to Cem"}</span></label></div>`;
     $("main").innerHTML = `<section class="panel ghconnect login" id="github"><h2>${esc(t.login_title)}</h2>` +
       (message ? `<p class="notice error">${esc(message)}</p>` : "") +
-      `<p>${esc(t.login_intro)}</p><ol>${steps}</ol><p><a class="btnlink" href="${TOKEN_URL}" target="_blank" rel="noopener noreferrer">${esc(t.gh_open)} ↗</a></p>` +
+      `<p>${esc(t.login_intro)}</p>${roles}<ol>${steps}</ol><p><a class="btnlink" href="${isViewer ? VIEWER_TOKEN_URL : TOKEN_URL}" target="_blank" rel="noopener noreferrer">${esc(isViewer ? (tr ? "GitHub'da inceleme anahtarı oluştur" : "Create a review key on GitHub") : t.gh_open)} ↗</a></p>` +
       `<form class="ghform" data-login><input name="who" maxlength="40" autocomplete="given-name" value="${esc(localStorage.getItem(NAME_KEY) || "")}" placeholder="${esc(t.login_name)}" aria-label="${esc(t.login_name)}"><input type="password" name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t.gh_paste)}" required>` +
       `<button class="primary" type="submit">${esc(t.login_btn)}</button></form><p class="sub">${esc(t.login_note)}</p></section>`;
+  }
+
+  function viewerBanner() {
+    return `<p class="notice viewerbar">${lang === "tr" ? "İnceleme modundasın: bir şey birleştiremez ya da karar veremezsin. Kartların altındaki düğmelerle önerini Cem'e gönderirsin; Cem kendi panelinde kartın üstünde görür."
+      : "Review mode: you can't merge or decide. Use the buttons under each card to send your suggestion to Cem; he sees it on the card in his panel."}</p>`;
   }
 
   function render() {
     header();
     const d = data;
-    $("main").innerHTML = usageBar(d) + recipientsPanel(d) + kpis(d) + sectionNav(d) + teamPanel(d) + reviewPanel(d) + decisionsPanel(d) +
-      newOrderPanel() + workforcePanel(d) + reportsPanel(d) + decisionLogPanel(d);
+    $("main").innerHTML = usageBar(d) + (viewer() ? viewerBanner() : "") + (viewer() ? "" : recipientsPanel(d)) + kpis(d) + sectionNav(d) + teamPanel(d) + reviewPanel(d) + decisionsPanel(d) +
+      (viewer() ? "" : newOrderPanel()) + workforcePanel(d) + reportsPanel(d) + decisionLogPanel(d);
     const target = location.hash && document.getElementById(location.hash.slice(1));
     if (target && target.classList.contains("agentdetail")) target.scrollIntoView();
   }
@@ -624,7 +699,7 @@
   }
 
   function signOut(message) {
-    session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);
+    session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); localStorage.removeItem(ROLE_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);
   }
 
   async function start() {
@@ -692,6 +767,14 @@
       await busy(el, () => decide(Number(form.dataset.decision), outcome, note));
       return;
     }
+    if (el.matches("form[data-suggest] button[data-vote]")) {
+      const form = el.closest("form"), vote = el.dataset.vote, note = form.note.value.trim();
+      if (vote === "note" && !note) { window.alert(lang === "tr" ? "Önce bir not yaz." : "Write a note first."); return; }
+      const ok = await busy(el, () => suggest(form.dataset.suggest, form.dataset.label, vote, note));
+      if (ok) window.alert(lang === "tr" ? "Cem'e gönderildi." : "Sent to Cem.");
+      return;
+    }
+    if (viewer() && el.matches("button[data-pr-action], button[data-outcome], button[data-wf], [data-member-add], [data-member-remove]")) return;
     if (el.matches("button[data-wf]")) {
       const action = el.dataset.wf, agent = el.dataset.agent || null;
       const ask = lang === "tr"
@@ -738,6 +821,9 @@
     });
   }
   document.addEventListener("change", (ev) => {
+    if (ev.target.matches && ev.target.matches(".roles input[name=role]")) {
+      localStorage.setItem(ROLE_KEY, ev.target.value); loginView(); return;
+    }
     const input = ev.target.closest && ev.target.closest("[data-shot-input]");
     if (input) { addShots([...input.files]); input.value = ""; }
   });
