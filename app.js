@@ -250,27 +250,68 @@
     return {state: failing.length ? "failing" : pending.length ? "pending" : "passing", failing, pending};
   }
 
-  async function prDetails(repo, pr) {
-    let [files, full, checks] = await Promise.all([
-      gh(`repos/${repo}/pulls/${pr.number}/files?per_page=${MAX_FILES_SHOWN}`).catch(() => []),
-      gh(`repos/${repo}/pulls/${pr.number}`).catch(() => ({})),
-      gh(`repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`).then(x => checksSummary(x.check_runs)).catch(() => ({state: "unknown", failing: []})),
-    ]);
-    // GitHub computes mergeability lazily: null means "not known yet". Ask once more so a
-    // conflicting PR never shows an active Merge button.
-    if (full && full.mergeable == null && full.state === "open") {
-      await new Promise(r => setTimeout(r, 2000));
-      full = await gh(`repos/${repo}/pulls/${pr.number}`).catch(() => full);
+  // All open PRs of the three repos with checks, mergeability and file list in ONE GraphQL call (its own
+  // hourly budget), instead of ~3 REST calls per PR on every refresh.
+  async function openPullsGraphQL() {
+    const part = (repo, k) => { const [owner, name] = repo.split("/");
+      return `r${k}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { pullRequests(states: OPEN, first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes {
+        number title body url isDraft updatedAt headRefOid mergeable additions deletions changedFiles
+        files(first: ${MAX_FILES_SHOWN}) { nodes { path additions deletions } }
+        commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 50) { nodes { __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } } } }`; };
+    try {
+      const res = await gh("graphql", {method: "POST", body: {query: `query { ${PR_REPOS.map(part).join(" ")} }`}});
+      if (!res.data || res.errors) throw new Error((res.errors || []).map(e => e.message).join("; ") || "no data");
+      return PR_REPOS.map((_, k) => (((res.data[`r${k}`] || {}).pullRequests || {}).nodes) || []);
+    } catch (e) {
+      if (e.rateLimited) throw e;
+      return openPullsRest();  // GraphQL unavailable: same shape from REST, slower and costlier
     }
-    return {
-      files_changed: full.changed_files || files.length, additions: full.additions || 0, deletions: full.deletions || 0, checks,
-      conflict: full.mergeable === false || full.mergeable_state === "dirty",
-      files: files.slice(0, MAX_FILES_SHOWN).map(f => {
-        const lines = (f.patch || "").split("\n");
-        return {filename: f.filename, additions: f.additions || 0, deletions: f.deletions || 0,
-                patch: lines.slice(0, MAX_PATCH_LINES).join("\n"), truncated: lines.length > MAX_PATCH_LINES};
-      }),
-    };
+  }
+
+  async function openPullsRest() {
+    return Promise.all(PR_REPOS.map(async repo => {
+      const list = await gh(`repos/${repo}/pulls?state=open&per_page=100`);
+      return pool(list, 4, async pr => {
+        const node = {number: pr.number, title: pr.title, body: pr.body, url: pr.html_url, isDraft: !!pr.draft, updatedAt: pr.updated_at, headRefOid: pr.head.sha};
+        if (!agentOfBody(pr.body)) return node;
+        const [full, runs, files] = await Promise.all([
+          gh(`repos/${repo}/pulls/${pr.number}`).catch(() => ({})),
+          gh(`repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`).then(x => x.check_runs || []).catch(() => null),
+          gh(`repos/${repo}/pulls/${pr.number}/files?per_page=${MAX_FILES_SHOWN}`).catch(() => [])]);
+        const c = runs === null ? {state: "unknown", failing: []} : checksSummary(runs);
+        return Object.assign(node, {mergeable: full.mergeable === false || full.mergeable_state === "dirty" ? "CONFLICTING" : full.mergeable == null ? "UNKNOWN" : "MERGEABLE",
+          additions: full.additions, deletions: full.deletions, changedFiles: full.changed_files,
+          files: {nodes: files.map(f => ({path: f.filename, additions: f.additions, deletions: f.deletions}))}, restChecks: c});
+      });
+    }));
+  }
+
+  function rollupChecks(pr) {
+    if (pr.restChecks) return pr.restChecks;
+    const c = (((pr.commits || {}).nodes || [])[0] || {}).commit || {}, roll = c.statusCheckRollup;
+    if (!roll) return {state: "none", failing: []};
+    const ctx = ((roll.contexts || {}).nodes) || [];
+    const bad = ctx.filter(x => x.__typename === "CheckRun" ? (x.status === "COMPLETED" && !["SUCCESS", "NEUTRAL", "SKIPPED"].includes(x.conclusion))
+                                                          : ["FAILURE", "ERROR"].includes(x.state)).map(x => x.name || x.context || "?");
+    const state = {SUCCESS: "passing", FAILURE: "failing", ERROR: "failing", PENDING: "pending", EXPECTED: "pending"}[roll.state] || "none";
+    return {state: bad.length && state !== "pending" ? "failing" : state, failing: bad};
+  }
+
+  // The diff of a PR is fetched only when someone opens it (one call per PR, then kept).
+  const patchCache = new Map();
+  async function loadPatches(repo, number, sha) {
+    const key = `${repo}#${number}@${sha}`;
+    if (!patchCache.has(key)) patchCache.set(key, gh(`repos/${repo}/pulls/${number}/files?per_page=${MAX_FILES_SHOWN}`).catch(() => []));
+    return patchCache.get(key);
+  }
+
+  // Closed PRs only feed the counters, so they are refreshed at most every 30 minutes.
+  let closedCache = null;
+  async function closedPullsCached() {
+    if (closedCache && Date.now() - closedCache.at < 30 * 60000) return closedCache.lists;
+    const lists = await Promise.all(PR_REPOS.map(closedPulls));
+    closedCache = {at: Date.now(), lists};
+    return lists;
   }
 
   async function closedPulls(repo) {
@@ -485,8 +526,8 @@
     }
     const [comments, openLists, closedLists] = await Promise.all([
       pool(issues, 6, i => i.comments > 0 ? gh(`repos/${REPORT_REPO}/issues/${i.number}/comments?per_page=1&page=${i.comments}`).then(r => r[r.length - 1] || null) : null),
-      Promise.all(PR_REPOS.map(r => gh(`repos/${r}/pulls?state=open&per_page=100`))),
-      Promise.all(PR_REPOS.map(closedPulls)),
+      openPullsGraphQL(),
+      closedPullsCached(),
     ]);
     const reports = issues.map((issue, k) => ({
       agent: agentOfTitle(issue.title), issue_number: issue.number, issue_url: issue.html_url, runs: issue.comments || 0,
@@ -495,13 +536,22 @@
     })).sort((a, b) => a.issue_number - b.issue_number);
     const pulls = [], agentPrs = [];
     PR_REPOS.forEach((repo, k) => openLists[k].forEach(pr => {
-      const item = {repo: repo.split("/")[1], full_repo: repo, number: pr.number, title: pr.title, url: pr.html_url,
-                    draft: !!pr.draft, agent: agentOfBody(pr.body), updated_at: pr.updated_at, head_sha: pr.head.sha};
-      if (item.agent) { item.summary = prSummary(pr.body || ""); agentPrs.push([repo, pr, item]); }
+      const item = {repo: repo.split("/")[1], full_repo: repo, number: pr.number, title: pr.title, url: pr.url,
+                    draft: !!pr.isDraft, agent: agentOfBody(pr.body), updated_at: pr.updatedAt, head_sha: pr.headRefOid};
+      if (item.agent) {
+        item.summary = prSummary(pr.body || "");
+        Object.assign(item, {files_changed: pr.changedFiles || 0, additions: pr.additions || 0, deletions: pr.deletions || 0,
+          checks: rollupChecks(pr), conflict: pr.mergeable === "CONFLICTING",
+          files: ((pr.files && pr.files.nodes) || []).slice(0, MAX_FILES_SHOWN).map(f => ({filename: f.path, additions: f.additions || 0, deletions: f.deletions || 0, patch: null}))});
+        if (pr.mergeable === "UNKNOWN") agentPrs.push([repo, pr, item]);
+      }
       pulls.push(item);
     }));
-    const details = await pool(agentPrs, 6, ([repo, pr]) => prDetails(repo, pr));
-    agentPrs.forEach(([, , item], k) => Object.assign(item, details[k]));
+    // GitHub works out mergeability lazily; ask REST once for the few still "unknown" so a conflict never shows an active Merge.
+    await pool(agentPrs, 3, async ([repo, pr, item]) => {
+      const full = await gh(`repos/${repo}/pulls/${pr.number}`).catch(() => ({}));
+      item.conflict = full.mergeable === false || full.mergeable_state === "dirty";
+    });
     pulls.sort((a, b) => (a.agent === null) - (b.agent === null));
     const stats = {};
     const bump = (a, key) => { const s = stats[a] || (stats[a] = {total: 0, merged: 0, open: 0, rejected: 0}); s.total++; s[key]++; };
@@ -783,8 +833,8 @@
       const state = (p.checks || {}).state || "none", failing = ((p.checks || {}).failing || []).join(", ");
       let badge = `<span class="badge check-${esc(state)}">${esc(t["checks_" + state])}${failing ? ": " + esc(failing) : ""}</span>`;
       if (p.conflict) badge = `<span class="badge check-failing">${esc(t.conflict_badge)}</span>` + badge;
-      const diffs = (p.files || []).map(f => `<details><summary>${esc(f.filename)} <span class="plus">+${f.additions}</span> <span class="minus">−${f.deletions}</span></summary>` +
-        `<pre class="diff">${diffHtml(f.patch)}${f.truncated ? "\n" + esc(t.more_lines) : ""}</pre></details>`).join("");
+      const diffs = (p.files || []).map(f => `<details data-patch="${esc(f.filename)}" data-repo="${esc(p.full_repo)}" data-number="${p.number}" data-sha="${esc(p.head_sha)}"><summary>${esc(f.filename)} <span class="plus">+${f.additions}</span> <span class="minus">−${f.deletions}</span></summary>` +
+        `<pre class="diff">${esc(t.loading)}</pre></details>`).join("");
       const attrs = `data-repo="${esc(p.full_repo)}" data-number="${p.number}" data-sha="${esc(p.head_sha)}"`;
       const mergeAttrs = p.conflict ? ` disabled data-conflict title="${esc(t.conflict_hint)}"` : "";
       return `<article class="prcard"><div class="prtop"><div class="who"><span class="av">${esc(p.agent)}</span><div><h3>${esc(p.title)}</h3>` +
@@ -1238,7 +1288,19 @@
   setInterval(() => { if (quiet()) load({quietFail: true, auto: true}); }, REFRESH_MS);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data && updatedAt && Date.now() - updatedAt > REFRESH_MS && quiet()) load({quietFail: true, auto: true}); });
 
+  // A file's diff loads the first time its row is opened.
+  document.addEventListener("toggle", async ev => {
+    const el = ev.target;
+    if (!(el instanceof HTMLDetailsElement) || !el.open || !el.dataset.patch || el.dataset.loaded) return;
+    el.dataset.loaded = "1";
+    const files = await loadPatches(el.dataset.repo, el.dataset.number, el.dataset.sha);
+    const f = files.find(x => x.filename === el.dataset.patch);
+    const lines = ((f && f.patch) || "").split("\n");
+    el.querySelector("pre").innerHTML = f && f.patch ? diffHtml(lines.slice(0, MAX_PATCH_LINES).join("\n")) + (lines.length > MAX_PATCH_LINES ? "\n" + esc(t.more_lines) : "")
+                                                      : esc(lang === "tr" ? "Bu dosyanın farkı gösterilemiyor." : "No diff to show for this file.");
+  }, true);
+
   // exported for tests only
-  window.HQ_TEST = {parseDecision, prSummary, excerpt, section};
+  window.HQ_TEST = {parseDecision, prSummary, excerpt, section, rollupChecks, md};
   start();
 })();
