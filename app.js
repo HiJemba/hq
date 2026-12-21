@@ -474,7 +474,7 @@
       `<a class="kpi" href="#team"><span>${esc(t.kpi_brought)}</span><strong>${sum("total")}</strong></a>` +
       `<a class="kpi" href="#team"><span>${esc(t.kpi_approved)}</span><strong>${sum("merged")}</strong></a>` +
       `<a class="kpi" href="#review"><span>${esc(t.kpi_waiting)}</span><strong>${sum("open")}</strong></a>` +
-      `<a class="kpi" href="#team"><span>${esc(t.kpi_tasks)}</span><strong>${d.tasks.length}</strong></a></section>`;
+      `<a class="kpi" href="#open-work"><span>${esc(t.kpi_tasks)}</span><strong>${new Set(d.tasks.map(x => x.number)).size}</strong></a></section>`;
   }
 
   function sectionNav(d) {
@@ -484,9 +484,24 @@
     const item = (href, label, count, cls) => `<a href="#${href}"${cls ? ` class="${cls}"` : ""}>${esc(label)}${count ? ` <b>${count}</b>` : ""}</a>`;
     return `<nav class="secnav" aria-label="${esc(t.nav_label)}">` +
       item("team", t.team + (running ? ` · ${running} ${t.nav_running}` : ""), 0, running ? "on" : "") +
-      item("review", t.review_title, waiting) + item("decisions", t.decisions, pending) + item("new-order", t.new_order) +
+      item("open-work", t.open_work, new Set(d.tasks.map(x => x.number)).size) + item("review", t.review_title, waiting) + item("decisions", t.decisions, pending) + item("new-order", t.new_order) +
       item("workforce", t.wf_title) + item("reports", t.agent_reports) + item("decision-log", t.decision_log) +
       (d.recipients && !viewer() ? item("recipients", t.recipients) : "") + "</nav>";
+  }
+
+  function openWorkPanel(d) {
+    const running = new Set(d.reports.filter(r => r.running).map(r => r.agent));
+    const rows = new Map();
+    for (const x of d.tasks) {
+      if (!rows.has(x.number)) rows.set(x.number, {title: x.title, url: x.url, agents: []});
+      const row = rows.get(x.number);
+      if (!row.agents.includes(x.agent)) row.agents.push(x.agent);
+    }
+    const items = [...rows.entries()].sort((a, b) => b[0] - a[0]).map(([n, row]) =>
+      `<li><div class="wtitle">${link(row.url, `#${n} · ${shortTitle(row.title)}`)}</div><div class="chips">` +
+      row.agents.map(a => `<a class="chip${running.has(a) ? " on" : ""}" href="#agent-${a}">${a}</a>`).join("") + `</div></li>`);
+    return `<section class="panel openwork" id="open-work"><h2 class="withcount">${esc(t.open_work)}<span class="remain${items.length ? " on" : ""}">${items.length}</span></h2>` +
+      `<p class="sub">${esc(t.open_work_sub)}</p>${items.length ? `<ul class="worklist">${items.join("")}</ul>` : `<p class="muted">${esc(t.none)}</p>`}</section>`;
   }
 
   function teamPanel(d) {
@@ -678,11 +693,55 @@
       : "Review mode: you can't merge or decide. Use the buttons under each card to send your suggestion to Cem. You can write work orders and messages to agents (screenshots only in Cem's sign-in)."}</p>`;
   }
 
+  // Collapsible sections (Cem, 2026-12-21): every panel shows only its title until clicked.
+  // Open/closed state is remembered in this browser; a link to a section (#id) opens it and scrolls there.
+  const ACC_KEY = "hq-open-sections";
+  const accOpen = () => new Set(JSON.parse(localStorage.getItem(ACC_KEY) || "[]"));
+  const accSet = (sec, on) => {
+    sec.classList.toggle("closed", !on);
+    const h = sec.querySelector(":scope > .acchead");
+    if (h) h.setAttribute("aria-expanded", on ? "true" : "false");
+  };
+  const accKey = (sec, h) => sec.id || (h.textContent || "").trim().slice(0, 40);
+  function setupAccordions() {
+    const open = accOpen(), want = location.hash.slice(1);
+    document.querySelectorAll("main > section.panel:not(.agentdetail):not(.ghconnect)").forEach(sec => {
+      const h = sec.querySelector(":scope > h2, :scope > .prtop");
+      if (!h || sec.classList.contains("acc")) return;
+      sec.classList.add("acc");
+      h.classList.add("acchead");
+      h.setAttribute("role", "button");
+      h.tabIndex = 0;
+      accSet(sec, open.has(accKey(sec, h)) || (want !== "" && sec.id === want));
+      const toggle = e => {
+        if (e.target.closest("a, button, input, label, textarea")) return;
+        const on = sec.classList.contains("closed"), set = accOpen(), key = accKey(sec, h);
+        accSet(sec, on);
+        if (on) set.add(key); else set.delete(key);
+        localStorage.setItem(ACC_KEY, JSON.stringify([...set]));
+        if (!on && sec.id && location.hash === "#" + sec.id) history.replaceState(null, "", location.pathname + location.search);
+      };
+      h.addEventListener("click", toggle);
+      h.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
+    });
+  }
+  function openTarget(id) {
+    const sec = id && document.getElementById(id);
+    if (!sec) return;
+    if (sec.classList.contains("closed")) accSet(sec, true);
+    setTimeout(() => sec.scrollIntoView({block: "start"}), 0);
+  }
+  document.addEventListener("click", e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a && a.getAttribute("href").length > 1) openTarget(a.getAttribute("href").slice(1));
+  });
+
   function render() {
     header();
     const d = data;
-    $("main").innerHTML = usageBar(d) + (viewer() ? viewerBanner() : "") + (viewer() ? "" : recipientsPanel(d)) + kpis(d) + sectionNav(d) + teamPanel(d) + reviewPanel(d) + decisionsPanel(d) +
+    $("main").innerHTML = usageBar(d) + (viewer() ? viewerBanner() : "") + (viewer() ? "" : recipientsPanel(d)) + kpis(d) + sectionNav(d) + teamPanel(d) + openWorkPanel(d) + reviewPanel(d) + decisionsPanel(d) +
       newOrderPanel() + workforcePanel(d) + reportsPanel(d) + decisionLogPanel(d);
+    setupAccordions();
     const target = location.hash && document.getElementById(location.hash.slice(1));
     if (target && target.classList.contains("agentdetail")) target.scrollIntoView();
   }
