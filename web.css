@@ -69,3 +69,7 @@ details.repbody[open]>summary:after{content:" Kapat ▴"}html[lang=en] details.r
   .team .agentbtn .live,.team .agentbtn .halt{margin-left:0;font-size:.6rem}
   .team .counts{gap:.2rem}.team .cnt{font-size:.64rem;padding:.05rem .35rem}
 }
+details.notready{margin-top:1rem;border:1px dashed #f0c36d;border-radius:14px;background:#fffaf0}
+details.notready>summary{font:700 .95rem "Plus Jakarta Sans",sans-serif;color:var(--warn);padding:.7rem 1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+details.notready>summary small{flex-basis:100%;font-weight:500;color:var(--muted);font-size:.8rem}
+details.notready>.prcard{margin:0 .8rem .8rem}

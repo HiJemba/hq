@@ -733,7 +733,7 @@
 
   function reviewPanel(d) {
     const prs = d.pulls.filter(p => p.agent);
-    const cards = prs.map(p => {
+    const card = p => {
       const s = p.summary || {};
       const fields = ["problem", "solution", "risk", "tests"].filter(k => s[k]).map(k => `<div><h4>${esc(t[k])}</h4><p>${esc(s[k])}</p></div>`).join("");
       const state = (p.checks || {}).state || "none", failing = ((p.checks || {}).failing || []).join(", ");
@@ -751,8 +751,15 @@
         (viewer() ? suggestForm(`pr:${p.full_repo}#${p.number}`, `${p.repo} #${p.number} ${p.title}`)
           : `<div class="actions"><button class="primary" data-pr-action="merge" ${attrs}${mergeAttrs}>${esc(t.merge)}</button>` +
             `<button class="danger" data-pr-action="close" ${attrs}>${esc(t.close_pr)}</button></div>`) + `</article>`;
-    }).join("") || `<p class="notice">${esc(t.no_agent_prs)}</p>`;
-    return `<section class="panel review" id="review"><h2 class="withcount">${esc(t.review_title)}${remaining(prs.length)}</h2><p class="sub">${esc(t.review_sub)}</p>${cards}</section>`;
+    };
+    // Ready = tests passed (or none) and no conflict; the rest wait in their own folded group (Cem, 2026-12-21).
+    const ready = p => !p.conflict && ["passing", "none"].includes((p.checks || {}).state || "none");
+    const ok = prs.filter(ready), wait = prs.filter(p => !ready(p));
+    const tr = lang === "tr";
+    const cards = (ok.map(card).join("") || `<p class="notice">${esc(prs.length ? (tr ? "Birleştirmeye hazır iş yok; hepsinin testi sürüyor ya da düzeltiliyor." : "Nothing ready to merge; all are still testing or being fixed.") : t.no_agent_prs)}</p>`) +
+      (wait.length ? `<details class="notready"><summary>${tr ? "Testi henüz geçmemiş" : "Tests not passed yet"} <span class="cnt">${wait.length}</span>` +
+        `<small>${tr ? "Testi süren, kırmızı olan ya da çakışan işler. Ajanlar düzeltiyor; hazır olunca yukarı çıkar." : "Still testing, failing or conflicting. Agents are fixing them; they move up once ready."}</small></summary>${wait.map(card).join("")}</details>` : "");
+    return `<section class="panel review" id="review"><h2 class="withcount">${esc(t.review_title)}${remaining(ok.length)}</h2><p class="sub">${esc(t.review_sub)}</p>${cards}</section>`;
   }
 
   function decisionsPanel(d) {
@@ -963,9 +970,20 @@
     } catch (e) {
       if (mine !== session) return;
       if (e.status === 401) { signOut(lang === "tr" ? "GitHub anahtarı geçersiz ya da süresi dolmuş. Yeni anahtarla tekrar giriş yap." : "The GitHub key is invalid or expired. Sign in again with a new key."); return; }
-      if (e.status === 404) { signOut(t.no_access); return; }
+      if (e.status === 404) { signOut(noAccess(e)); return; }
       if (!quietFail || !data) $("main").innerHTML = `<section class="panel"><p class="notice">${esc(t.reports_error)}: ${esc(e.message)}</p><button type="button" data-reload>${esc(t.reload)}</button></section>`;
     }
+  }
+
+  // Why a key can't see the repos, in plain words, plus GitHub's own message.
+  function noAccess(e) {
+    const tr = lang === "tr", fine = token.startsWith("github_pat_");
+    const hint = fine
+      ? (tr ? "Bu bir ince ayarlı (github_pat_) anahtar: oluştururken \"Resource owner\" olarak HiJemba seçilmeli ve \"All repositories\" işaretli olmalı; kuruluş onay isterse Cem'in onaylaması gerekir."
+            : "This is a fine-grained (github_pat_) key: pick HiJemba as \"Resource owner\" and \"All repositories\"; if the organization asks for approval, Cem must approve it.")
+      : (tr ? "Yönetici girişi için aşağıdaki \"GitHub'da anahtar oluştur\" düğmesiyle yeni bir anahtar oluştur; izin kutuları hazır işaretli gelir, sadece en alttaki yeşil düğmeye bas."
+            : "For the admin sign-in, make a new key with the \"Create key on GitHub\" button below; the permission boxes come ticked, just press the green button at the bottom.");
+    return `${t.no_access} ${hint}${e && e.message ? ` (GitHub: ${e.message})` : ""}`;
   }
 
   function signOut(message) {
@@ -983,7 +1001,7 @@
     } catch (e) {
       if (mine !== session) return;
       if (e.status === 401) return signOut(lang === "tr" ? "GitHub bu anahtarı kabul etmedi. Yeni bir anahtar oluşturup tekrar dene." : "GitHub rejected this key. Create a new one and try again.");
-      if (e.status === 404 || e.status === 403) return signOut(t.no_access);
+      if (e.status === 404 || e.status === 403) return signOut(noAccess(e));
       $("main").innerHTML = `<section class="panel"><p class="notice">${esc(t.reports_error)}: ${esc(e.message)}</p><button type="button" data-reload>${esc(t.reload)}</button></section>`;
       return;
     }
@@ -1169,7 +1187,7 @@
       if ((el.type === "checkbox" || el.type === "radio") ? el.checked !== el.defaultChecked
           : (el.type !== "hidden" && el.type !== "file" && el.value !== el.defaultValue)) return false;
     }
-    return !document.querySelector("main button:disabled:not([data-conflict]), main .prcard details[open], main details.logmore[open], main details.repbody[open]");
+    return !document.querySelector("main button:disabled:not([data-conflict]), main .prcard details[open], main details.logmore[open], main details.repbody[open], main details.notready[open]");
   };
   setInterval(() => { if (quiet()) load({quietFail: true, auto: true}); }, REFRESH_MS);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data && updatedAt && Date.now() - updatedAt > REFRESH_MS && quiet()) load({quietFail: true, auto: true}); });
