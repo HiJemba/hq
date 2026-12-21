@@ -474,7 +474,7 @@
     const item = (href, label, count, cls) => `<a href="#${href}"${cls ? ` class="${cls}"` : ""}>${esc(label)}${count ? ` <b>${count}</b>` : ""}</a>`;
     return `<nav class="secnav" aria-label="${esc(t.nav_label)}">` +
       item("team", t.team + (running ? ` · ${running} ${t.nav_running}` : ""), 0, running ? "on" : "") +
-      item("review", t.review_title, waiting) + item("decisions", t.decisions, pending) + (viewer() ? "" : item("new-order", t.new_order)) +
+      item("review", t.review_title, waiting) + item("decisions", t.decisions, pending) + item("new-order", t.new_order) +
       item("workforce", t.wf_title) + item("reports", t.agent_reports) + item("decision-log", t.decision_log) +
       (d.recipients && !viewer() ? item("recipients", t.recipients) : "") + "</nav>";
   }
@@ -503,7 +503,7 @@
         `<a class="back" href="#team">✕ ${esc(t.close_detail)}</a></div><h4>${esc(t.latest_report)}</h4><p>${esc(report.summary || t.never)} ${report.issue_url ? link(report.last_report_url || report.issue_url, t.open_report) : ""}</p>` +
         `<div class="fields"><div><h4>${esc(t.agent_prs)}</h4><ul>${prItems}</ul></div><div><h4>${esc(t.agent_tasks)}</h4><ul>${taskItems}</ul></div>` +
         `<div><h4>${esc(t.recent_done)} (${st.merged} ${esc(t.approved)}, ${st.rejected} ${esc(t.rejected)})</h4><ul>${done}</ul></div></div>` +
-        (viewer() ? "" : `<h4>${esc(t.write_agent)}</h4><form class="taskform" data-agent-task="${agent}"><textarea name="text" rows="3" maxlength="5000" required></textarea>` +
+        (`<h4>${esc(t.write_agent)}</h4><form class="taskform" data-agent-task="${agent}"><textarea name="text" rows="3" maxlength="5000" required></textarea>` +
         `<p class="sub">${esc(t.write_hint)}</p><button class="primary" type="submit">${esc(t.send)}</button></form>`) + `</section>`);
     }
     const running = d.reports.filter(r => r.running).map(r => r.agent);
@@ -568,8 +568,8 @@
     const boxes = ROSTER.map(r => `<label class="pick"><input type="checkbox" name="agents" value="${r[0]}"><span><strong>${r[0]}</strong> · ${esc(role(r))}</span></label>`).join("");
     return `<section class="panel neworder" id="new-order"><h2>${esc(t.new_order)}</h2><p class="sub">${esc(t.new_order_hint)}</p>` +
       `<form class="taskform" data-new-order><textarea name="text" rows="5" maxlength="5000" required></textarea>` +
-      `<div class="shots"><label class="ghost shotbtn">${esc(t.add_shot)}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-shot-input hidden></label>` +
-      `<span class="muted">${esc(t.shot_hint)}</span><div class="shotlist" data-shot-list></div></div>` +
+      (viewer() ? "" : `<div class="shots"><label class="ghost shotbtn">${esc(t.add_shot)}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-shot-input hidden></label>` +
+      `<span class="muted">${esc(t.shot_hint)}</span><div class="shotlist" data-shot-list></div></div>`) +
       `<div class="pickhead"><h4>${esc(t.pick_agents)}</h4><button type="button" class="ghost" data-select-all>${esc(t.select_all)}</button></div><div class="picks">${boxes}</div>` +
       `<p><button class="primary" type="submit">${esc(t.create_order)}</button></p></form></section>`;
   }
@@ -665,15 +665,15 @@
   }
 
   function viewerBanner() {
-    return `<p class="notice viewerbar">${lang === "tr" ? "İnceleme modundasın: bir şey birleştiremez ya da karar veremezsin. Kartların altındaki düğmelerle önerini Cem'e gönderirsin; Cem kendi panelinde kartın üstünde görür."
-      : "Review mode: you can't merge or decide. Use the buttons under each card to send your suggestion to Cem; he sees it on the card in his panel."}</p>`;
+    return `<p class="notice viewerbar">${lang === "tr" ? "İnceleme modundasın: birleştiremez ya da karar veremezsin. Kartların altındaki düğmelerle önerini Cem'e gönderirsin. Ajanlara iş emri ya da mesaj yazabilirsin (ekran görüntüsü eklemek yalnızca Cem'in girişinde var)."
+      : "Review mode: you can't merge or decide. Use the buttons under each card to send your suggestion to Cem. You can write work orders and messages to agents (screenshots only in Cem's sign-in)."}</p>`;
   }
 
   function render() {
     header();
     const d = data;
     $("main").innerHTML = usageBar(d) + (viewer() ? viewerBanner() : "") + (viewer() ? "" : recipientsPanel(d)) + kpis(d) + sectionNav(d) + teamPanel(d) + reviewPanel(d) + decisionsPanel(d) +
-      (viewer() ? "" : newOrderPanel()) + workforcePanel(d) + reportsPanel(d) + decisionLogPanel(d);
+      newOrderPanel() + workforcePanel(d) + reportsPanel(d) + decisionLogPanel(d);
     const target = location.hash && document.getElementById(location.hash.slice(1));
     if (target && target.classList.contains("agentdetail")) target.scrollIntoView();
   }
