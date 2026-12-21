@@ -41,3 +41,7 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
 .viewerbar{background:#f3f0ff;border-color:#d0bfff;color:#5f3dc4}
 .toplinks a.neworderbtn{background:var(--grad);color:#fff;border-color:transparent}
 .toplinks a.neworderbtn:hover{filter:brightness(1.05);background:var(--grad)}
+.inlinemsg{margin:.6rem 0 0;padding:.55rem .8rem;border-radius:10px;background:#ffe3e3;border:1px solid #ffa8a8;color:var(--bad);font-size:.88rem;font-weight:600}
+.rejectbox{margin-top:.6rem}.rejectbox textarea{width:100%;font-family:inherit}
+#hq-toast{position:fixed;left:50%;bottom:1.2rem;transform:translate(-50%,150%);z-index:9;padding:.7rem 1.2rem;border-radius:999px;background:#087f5b;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:transform .25s;pointer-events:none;max-width:90vw}
+#hq-toast.on{transform:translate(-50%,0)}

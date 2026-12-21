@@ -146,11 +146,17 @@
   }
 
   async function prDetails(repo, pr) {
-    const [files, full, checks] = await Promise.all([
+    let [files, full, checks] = await Promise.all([
       gh(`repos/${repo}/pulls/${pr.number}/files?per_page=${MAX_FILES_SHOWN}`).catch(() => []),
       gh(`repos/${repo}/pulls/${pr.number}`).catch(() => ({})),
       gh(`repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`).then(x => checksSummary(x.check_runs)).catch(() => ({state: "unknown", failing: []})),
     ]);
+    // GitHub computes mergeability lazily: null means "not known yet". Ask once more so a
+    // conflicting PR never shows an active Merge button.
+    if (full && full.mergeable == null && full.state === "open") {
+      await new Promise(r => setTimeout(r, 2000));
+      full = await gh(`repos/${repo}/pulls/${pr.number}`).catch(() => full);
+    }
     return {
       files_changed: full.changed_files || files.length, additions: full.additions || 0, deletions: full.deletions || 0, checks,
       conflict: full.mergeable === false || full.mergeable_state === "dirty",
@@ -313,7 +319,11 @@
       const out = await gh(`repos/${repo}/pulls/${number}/merge`, {method: "PUT", body: {merge_method: "squash", sha}});
       if (!out.merged) throw new Error(String(out.message || "merge_failed"));
     } catch (e) {
-      if (e.status === 405 && /conflict/i.test(e.message)) throw new Error(t.conflict_hint);
+      if (e.status === 405 && /conflict/i.test(e.message)) {
+        const b = document.querySelector(`button[data-pr-action=merge][data-repo="${repo}"][data-number="${number}"]`);
+        if (b) { b.setAttribute("data-conflict", ""); b.title = t.conflict_hint; }
+        throw new Error(t.conflict_hint);
+      }
       if (e.status === 403 || e.status === 404) {
         const files = await gh(`repos/${repo}/pulls/${number}/files?per_page=100`).catch(() => []);
         if (files.some(f => String(f.filename).startsWith(".github/workflows/")))
@@ -720,13 +730,30 @@
     await load();
   }
 
+  // ---------- feedback without pop-ups ----------
+  // Errors appear inside the card/form that was used; successes as a short toast at the bottom.
+  function inlineError(anchor, text) {
+    const box = (anchor && anchor.closest("form, article, section")) || $("main");
+    box.querySelectorAll(":scope > .inlinemsg").forEach(x => x.remove());
+    const p = document.createElement("p"); p.className = "inlinemsg"; p.setAttribute("role", "alert"); p.textContent = text;
+    box.appendChild(p);
+  }
+  let toastTimer = null;
+  function toast(text) {
+    let el = $("#hq-toast");
+    if (!el) { el = document.createElement("div"); el.id = "hq-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = text; el.classList.add("on");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 3500);
+  }
+
   // ---------- events ----------
-  const busy = async (button, fn) => {
+  const busy = async (button, fn, done) => {
     const form = button.closest("form, article, section");
     const buttons = form ? [...form.querySelectorAll("button")] : [button];
     const old = button.textContent; buttons.forEach(b => { b.disabled = true; }); button.textContent = lang === "tr" ? "İşleniyor…" : "Working…";
-    try { await fn(); await load(); return true; }
-    catch (e) { window.alert(`${lang === "tr" ? "İşlem başarısız" : "Action failed"}: ${String(e.message).slice(0, 400)}`); buttons.forEach(b => { b.disabled = b.hasAttribute("data-conflict"); }); button.textContent = old; return false; }
+    try { await fn(); if (done) toast(done); await load(); return true; }
+    catch (e) { buttons.forEach(b => { b.disabled = b.hasAttribute("data-conflict"); }); button.textContent = old;
+                inlineError(button, `${lang === "tr" ? "İşlem başarısız" : "Action failed"}: ${String(e.message).slice(0, 400)}`); return false; }
   };
 
   document.addEventListener("click", async (ev) => {
@@ -751,27 +778,41 @@
     if (el.matches("[data-pr-action]")) {
       const repo = el.dataset.repo, number = Number(el.dataset.number), label = `${repo.split("/")[1]} #${number}`;
       if (el.dataset.prAction === "merge") {
-        if (!window.confirm(lang === "tr" ? `${label} birleştirilsin mi? Kod ana dala eklenecek (canlıya çıkmaz).` : `Merge ${label}? The code goes to the main branch (not deployed).`)) return;
-        await busy(el, () => mergePr(repo, number, el.dataset.sha));
+        await busy(el, () => mergePr(repo, number, el.dataset.sha), `${label} ${lang === "tr" ? "birleştirildi ✓" : "merged ✓"}`);
       } else {
-        const r = window.prompt(lang === "tr" ? "Neden reddediyorsun? (agent bunu okuyacak)" : "Why are you rejecting it? (the agent will read this)");
-        if (!r || !r.trim()) return;
-        await busy(el, () => closePr(repo, number, r.trim().slice(0, 1000)));
+        // Reject: ask for the reason inside the card, not in a pop-up.
+        const card = el.closest("article");
+        let box = card.querySelector(".rejectbox");
+        if (!box) {
+          box = document.createElement("div"); box.className = "rejectbox";
+          box.innerHTML = `<textarea rows="2" maxlength="1000" placeholder="${esc(lang === "tr" ? "Neden reddediyorsun? (agent bunu okuyacak)" : "Why are you rejecting it? (the agent will read this)")}"></textarea>` +
+            `<div class="actions"><button class="danger" type="button" data-pr-reject-confirm>${esc(lang === "tr" ? "Reddet ve kapat" : "Reject and close")}</button>` +
+            `<button class="ghost" type="button" data-pr-reject-cancel>${esc(lang === "tr" ? "Vazgeç" : "Cancel")}</button></div>`;
+          el.closest(".actions").after(box);
+        }
+        box.querySelector("textarea").focus();
       }
+      return;
+    }
+    if (el.matches("[data-pr-reject-cancel]")) { el.closest(".rejectbox").remove(); return; }
+    if (el.matches("[data-pr-reject-confirm]")) {
+      const card = el.closest("article"), src = card.querySelector("[data-pr-action=close]");
+      const reason = card.querySelector(".rejectbox textarea").value.trim();
+      if (!reason) { inlineError(el, lang === "tr" ? "Önce reddetme nedenini yaz." : "Write the reason first."); return; }
+      const repo = src.dataset.repo, number = Number(src.dataset.number);
+      await busy(el, () => closePr(repo, number, reason.slice(0, 1000)), `${repo.split("/")[1]} #${number} ${lang === "tr" ? "reddedildi" : "rejected"}`);
       return;
     }
     if (el.matches("form[data-decision] button[data-outcome]")) {
       const form = el.closest("form"), outcome = el.dataset.outcome, note = form.note.value.trim();
-      if (outcome === "answer" && !note) { window.alert(lang === "tr" ? "Sadece yanıtlamak için bir not yaz." : "Write a note to answer."); return; }
-      if (outcome !== "answer" && !window.confirm(lang === "tr" ? (outcome === "approve" ? "Bu öneriyi onaylıyor musun?" : "Bu öneriyi reddediyor musun?") : (outcome === "approve" ? "Approve this proposal?" : "Reject this proposal?"))) return;
-      await busy(el, () => decide(Number(form.dataset.decision), outcome, note));
+      if (outcome === "answer" && !note) { inlineError(el, lang === "tr" ? "Sadece yanıtlamak için bir not yaz." : "Write a note to answer."); return; }
+            await busy(el, () => decide(Number(form.dataset.decision), outcome, note), lang === "tr" ? "Karar kaydedildi ✓" : "Decision saved ✓");
       return;
     }
     if (el.matches("form[data-suggest] button[data-vote]")) {
       const form = el.closest("form"), vote = el.dataset.vote, note = form.note.value.trim();
-      if (vote === "note" && !note) { window.alert(lang === "tr" ? "Önce bir not yaz." : "Write a note first."); return; }
-      const ok = await busy(el, () => suggest(form.dataset.suggest, form.dataset.label, vote, note));
-      if (ok) window.alert(lang === "tr" ? "Cem'e gönderildi." : "Sent to Cem.");
+      if (vote === "note" && !note) { inlineError(el, lang === "tr" ? "Önce bir not yaz." : "Write a note first."); return; }
+      await busy(el, () => suggest(form.dataset.suggest, form.dataset.label, vote, note), lang === "tr" ? "Cem'e gönderildi ✓" : "Sent to Cem ✓");
       return;
     }
     if (viewer() && el.matches("button[data-pr-action], button[data-outcome], button[data-wf], [data-member-add], [data-member-remove]")) return;
@@ -780,7 +821,7 @@
       const ask = lang === "tr"
         ? {stop: `${agent} durdurulsun mu? Bir sonraki çalışmasında iş yapmadan kapanır.`, emergency_stop: "Tüm ajanlar, görev dağıtıcı ve haftalık rapor durdurulsun mu? Yeniden başlatana kadar hiçbiri iş yapmaz.", emergency_resume: "Tüm ajanlar yeniden başlatılsın mı?"}[action]
         : {stop: `Stop ${agent}? Its next run exits without doing any work.`, emergency_stop: "Stop all agents, the task dispatcher and the weekly report?", emergency_resume: "Restart all agents?"}[action];
-      if (ask && !window.confirm(ask)) return;
+      if (action === "emergency_stop" && !window.confirm(ask)) return;
       await busy(el, () => workforce(action, agent));
     }
   });
@@ -814,8 +855,8 @@
   function addShots(files) {
     shotQueue = shotQueue.then(async () => {
       for (const f of files) {
-        if (shots.length >= 4) { window.alert(lang === "tr" ? "En çok 4 ekran görüntüsü eklenebilir." : "Up to 4 screenshots."); break; }
-        try { shots.push(await shrink(f)); } catch (e) { window.alert(e.message); }
+        if (shots.length >= 4) { inlineError($("[data-shot-list]"), lang === "tr" ? "En çok 4 ekran görüntüsü eklenebilir." : "Up to 4 screenshots."); break; }
+        try { shots.push(await shrink(f)); } catch (e) { inlineError($("[data-shot-list]"), e.message); }
       }
       drawShots();
     });
@@ -838,7 +879,7 @@
     const button = form.querySelector("button[type=submit]");
     if (form.matches("[data-login]")) {
       const value = form.token.value.trim();
-      if (!TOKEN_RE.test(value)) { window.alert(lang === "tr" ? "Bu bir GitHub anahtarına benzemiyor (ghp_ ile başlamalı)." : "This does not look like a GitHub key (it should start with ghp_)."); return; }
+      if (!TOKEN_RE.test(value)) { inlineError(button, lang === "tr" ? "Bu bir GitHub anahtarına benzemiyor (ghp_ ile başlamalı)." : "This does not look like a GitHub key (it should start with ghp_)."); return; }
       const who = form.who.value.replace(/[\x00-\x1f\x7f<>"·*_`\[\]]/g, " ").split(/\s+/).filter(Boolean).join(" ").slice(0, 40);
       if (who) localStorage.setItem(NAME_KEY, who); else localStorage.removeItem(NAME_KEY);
       token = value; localStorage.setItem(TOKEN_KEY, value); start(); return;
@@ -846,17 +887,14 @@
     if (form.matches("[data-new-order]")) {
       await shotQueue;
       const agents = [...form.querySelectorAll("input[name=agents]:checked")].map(x => x.value);
-      if (!agents.length) { window.alert(t.pick_one); return; }
-      let created = null;
-      const ok = await busy(button, async () => { created = await createTask(agents, form.text.value, shots.map(s => s.data)); shots.splice(0); });
-      if (ok && created) window.alert(`${t.order_created}: #${created.number}`);
+      if (!agents.length) { inlineError(button, t.pick_one); return; }
+      await busy(button, async () => { const c = await createTask(agents, form.text.value, shots.map(s => s.data)); shots.splice(0); toast(`${t.order_created}: #${c.number} ✓`); });
       return;
     }
-    if (form.matches("[data-agent-task]")) { await busy(button, () => createTask([form.dataset.agentTask], form.text.value, [])); return; }
+    if (form.matches("[data-agent-task]")) { await busy(button, () => createTask([form.dataset.agentTask], form.text.value, []), lang === "tr" ? "Gönderildi ✓" : "Sent ✓"); return; }
     if (form.matches("[data-recipients]")) {
       const members = [...form.querySelectorAll(".members .member")].map(r => ({name: r.querySelector("[name=name]").value, email: r.querySelector("[name=email]").value}));
-      const ok = await busy(button, () => saveRecipients(members));
-      if (ok) window.alert(lang === "tr" ? "Kaydedildi" : "Saved");
+      await busy(button, () => saveRecipients(members), lang === "tr" ? "Kaydedildi ✓" : "Saved ✓");
     }
   });
 
