@@ -6,14 +6,6 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
 .login{max-width:680px;margin:1rem auto}
 .login ol li{margin:.4rem 0}
 .notice.error{background:#ffe3e3;border-color:#ffa8a8;color:var(--bad)}
-.usagebar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .8rem;padding:.5rem .9rem;margin:-.5rem 0 .8rem;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 4px 14px var(--shadow);font-size:.85rem;color:var(--navy)}
-.usagebar .meter{flex:1 1 120px;height:8px;border-radius:99px;background:#e3f0f8;overflow:hidden}
-.usagebar .meter i{display:block;height:100%;background:var(--grad)}
-.usagebar small{color:var(--muted)}
-.usagebar.warn{border-color:#f4a261;background:#fff7ea}
-.usagebar.warn .meter i{background:#f08c00}
-.usagebar.alarm{border-color:#ffa8a8;background:#fff5f5;color:var(--bad)}
-.usagebar.alarm .meter i{background:var(--bad)}
 @media(max-width:700px){
   header{padding:.6rem .8rem;gap:.5rem}
   header .brand img{height:24px}
@@ -30,7 +22,6 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
   .agentbar{grid-template-columns:repeat(2,minmax(0,1fr))}
   .prtop .badge{white-space:normal}
   .picks{grid-template-columns:1fr}
-  .usagebar{margin:0 0 .6rem}
 }
 .ghform input[name=who]{flex:1 1 100%;padding:.6rem .8rem;border:1.5px solid var(--line);border-radius:10px;font:inherit}
 .roles{display:grid;gap:.4rem;margin:.6rem 0}
@@ -47,3 +38,18 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
 #hq-toast.on{transform:translate(-50%,0)}
 .openwork .sub{color:var(--muted);margin:-.4rem 0 .8rem}.worklist{list-style:none;margin:0;padding:0}.worklist li{padding:.6rem .2rem;border-bottom:1px solid #e3f0f8}.worklist li:last-child{border-bottom:0}.worklist .wtitle{overflow-wrap:anywhere}.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}a.chip{padding:.1rem .55rem;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--navy);font-size:.72rem;font-weight:700;text-decoration:none}a.chip:hover{border-color:var(--cyan)}a.chip.on{background:#12b886;border-color:#12b886;color:#fff}
 .acc>.acchead{cursor:pointer;user-select:none;position:relative;padding-right:2rem}.acc>.acchead:after{content:"▾";position:absolute;right:.3rem;top:50%;transform:translateY(-50%);color:var(--cyan);font-size:1.1rem;transition:transform .15s}.acc.closed>.acchead:after{transform:translateY(-50%) rotate(-90deg)}.acc.closed>:not(.acchead){display:none}.acc.closed>.acchead{margin-bottom:0}.acc>.acchead:hover{color:var(--blue)}
+.repcard{border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem;margin-bottom:.8rem;background:#fff}
+.repcard h3{margin:0;font-size:1rem;color:var(--navy)}.repcard h3 small{font-weight:600}
+details.repbody{margin:.7rem 0 0;border:0;background:none}
+details.repbody>summary{font:500 .9rem/1.5 "Plus Jakarta Sans",sans-serif;color:var(--ink);padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px;background:#F4FBFF;list-style:none}
+details.repbody>summary::-webkit-details-marker{display:none}
+details.repbody>summary:after{content:" Tamamını oku ▾";color:var(--blue);font-weight:700;white-space:nowrap}
+html[lang=en] details.repbody>summary:after{content:" Read all ▾"}
+details.repbody[open]>summary:after{content:" Kapat ▴"}html[lang=en] details.repbody[open]>summary:after{content:" Close ▴"}
+.md{font-size:.92rem;line-height:1.6;overflow-wrap:anywhere;padding:.4rem .2rem 0}
+.md h3,.md h4,.md h5,.md h6{color:var(--navy);margin:1rem 0 .4rem;font-size:.98rem}.md h5,.md h6{font-size:.9rem}
+.md p{margin:.4rem 0}.md ul,.md ol{margin:.3rem 0 .5rem;padding-left:1.3rem}.md li{margin:.2rem 0}.md li.sub{margin-left:1.2rem}
+.md code{background:#eef3f7;border-radius:5px;padding:.05rem .3rem;font-size:.85em}
+.md pre.mdcode{background:#F4FBFF;border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;overflow-x:auto;font-size:.8rem}
+.md blockquote{margin:.5rem 0;padding:.3rem .8rem;border-left:4px solid var(--cyan);background:#F4FBFF;border-radius:6px}
+.md hr{border:0;border-top:1px solid var(--line);margin:1rem 0}.md table{min-width:0;font-size:.85rem}.md .table-wrap{margin:.5rem 0}
