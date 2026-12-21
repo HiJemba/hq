@@ -141,15 +141,20 @@
 
   // Small, safe Markdown renderer for agent reports: everything is HTML-escaped first, then only a fixed
   // set of formats is turned into tags (headings, lists, tables, quotes, code, bold, links to https://).
+  // Code spans and link tags are parked as placeholders until the end, so no later rule can rewrite the
+  // inside of a tag (a bare-link rule matching inside an href would break out of the attribute).
   function mdInline(text) {
-    const codes = [];
-    let s = esc(text).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
-    s = s.replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (_, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`)
-         .replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g, (_, pre, url) => `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`)
+    const parked = [];
+    const park = (html) => `\u0000${parked.push(html) - 1}\u0000`;
+    const anchor = (url, label) => park(`<a href="${url}" target="_blank" rel="noopener noreferrer">`) + label + park("</a>");
+    const s = esc(String(text ?? "").replace(/\u0000/g, ""))
+         .replace(/`([^`]+)`/g, (_, c) => park(`<code>${c}</code>`))
+         .replace(/\[([^\]]+)\]\((https:\/\/[^)\s\u0000]+)\)|(^|[\s(])(https:\/\/[^\s<)\u0000]+)/g,
+           (_, label, url, pre, bare) => url ? anchor(url, label) : pre + anchor(bare, park(bare)))
          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/__([^_]+)__/g, "<strong>$1</strong>")
          .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>").replace(/(^|[\s(])_([^_\s][^_]*)_(?=[\s.,;:)!?]|$)/g, "$1<em>$2</em>")
          .replace(/^\[ \] /, "☐ ").replace(/^\[x\] /i, "☑ ");
-    return s.replace(/\u0000(\d+)\u0000/g, (_, k) => `<code>${codes[Number(k)]}</code>`);
+    return s.replace(/\u0000(\d+)\u0000/g, (_, k) => parked[Number(k)]);
   }
 
   function md(body) {
