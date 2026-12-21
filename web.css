@@ -32,3 +32,4 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
   .picks{grid-template-columns:1fr}
   .usagebar{margin:0 0 .6rem}
 }
+.ghform input[name=who]{flex:1 1 100%;padding:.6rem .8rem;border:1.5px solid var(--line);border-radius:10px;font:inherit}

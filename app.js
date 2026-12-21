@@ -26,6 +26,7 @@
   const REFRESH_MS = 90000;
   const TOKEN_KEY = "hq-web-token";
   const LANG_KEY = "hq-web-lang";
+  const NAME_KEY = "hq-web-name";  // who is using this device (e.g. Melike on Cem's account); shown in records
   const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow&description=HiJemba%20HQ%20web%20panel";
   const TOKEN_RE = /^(ghp_|github_pat_|gho_|ghu_)[A-Za-z0-9_]{20,255}$/;
   const OUTCOMES = {approve: ["karar:onaylandi", "Onaylandı"], reject: ["karar:reddedildi", "Reddedildi"], answer: ["karar:yanitlandi", "Yanıtlandı"]};
@@ -46,7 +47,7 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const link = (url, label) => (url && String(url).startsWith("https://github.com/"))
     ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : esc(label);
-  const actor = () => ((me && me.name) ? me.name.trim().split(/\s+/)[0] : (me && me.login)) || "?";
+  const actor = () => (localStorage.getItem(NAME_KEY) || "").trim() || ((me && me.name) ? me.name.trim().split(/\s+/)[0] : (me && me.login)) || "?";
   const b64encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
   const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(String(b64 || "").replace(/\s/g, "")), c => c.charCodeAt(0)));
   const labelsOf = (issue) => (issue.labels || []).map(l => (typeof l === "string" ? l : l.name) || "");
@@ -575,7 +576,7 @@
     const links = d ? `<nav class="toplinks"><a href="#decisions">${esc(t.decisions)}${pending ? ` <b>${pending}</b>` : ""}</a>` +
       `<a href="#workforce"${d.workforce && d.workforce.emergency_stop ? ` class="alarm"` : ""}>${esc(t.wf_title)}</a>` +
       (d.recipients ? `<a href="#recipients">${esc(t.recipients)}</a>` : "") + "</nav>" : "";
-    const who = me ? `<span class="whoami">${esc(t.signed_in_as)}: <strong>${esc(me.name || me.login)}</strong> <button type="button" class="ghost" data-logout>${esc(t.logout)}</button></span>` : "";
+    const who = me ? `<span class="whoami">${esc(t.signed_in_as)}: <strong>${esc(actor())}</strong>${localStorage.getItem(NAME_KEY) ? ` <small>(@${esc(me.login)})</small>` : ""} <button type="button" class="ghost" data-logout>${esc(t.logout)}</button></span>` : "";
     const stampTxt = updatedAt ? ` · ${esc(t.updated)} ${updatedAt.toLocaleTimeString(lang === "tr" ? "tr-TR" : "en-CA", {hour: "2-digit", minute: "2-digit"})} (${esc(t.auto_refresh)})` : "";
     $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span><div><h1>${esc(t.title)}</h1><p>${esc(t.web_sub)}${stampTxt}</p></div></div>` +
       `${links}${who}<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
@@ -589,7 +590,7 @@
     $("main").innerHTML = `<section class="panel ghconnect login" id="github"><h2>${esc(t.login_title)}</h2>` +
       (message ? `<p class="notice error">${esc(message)}</p>` : "") +
       `<p>${esc(t.login_intro)}</p><ol>${steps}</ol><p><a class="btnlink" href="${TOKEN_URL}" target="_blank" rel="noopener noreferrer">${esc(t.gh_open)} ↗</a></p>` +
-      `<form class="ghform" data-login><input type="password" name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t.gh_paste)}" required>` +
+      `<form class="ghform" data-login><input name="who" maxlength="40" autocomplete="given-name" value="${esc(localStorage.getItem(NAME_KEY) || "")}" placeholder="${esc(t.login_name)}" aria-label="${esc(t.login_name)}"><input type="password" name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t.gh_paste)}" required>` +
       `<button class="primary" type="submit">${esc(t.login_btn)}</button></form><p class="sub">${esc(t.login_note)}</p></section>`;
   }
 
@@ -623,7 +624,7 @@
   }
 
   function signOut(message) {
-    session++; token = ""; me = null; data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);
+    session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);
   }
 
   async function start() {
@@ -752,6 +753,8 @@
     if (form.matches("[data-login]")) {
       const value = form.token.value.trim();
       if (!TOKEN_RE.test(value)) { window.alert(lang === "tr" ? "Bu bir GitHub anahtarına benzemiyor (ghp_ ile başlamalı)." : "This does not look like a GitHub key (it should start with ghp_)."); return; }
+      const who = form.who.value.replace(/[\x00-\x1f\x7f<>"·*_`\[\]]/g, " ").split(/\s+/).filter(Boolean).join(" ").slice(0, 40);
+      if (who) localStorage.setItem(NAME_KEY, who); else localStorage.removeItem(NAME_KEY);
       token = value; localStorage.setItem(TOKEN_KEY, value); start(); return;
     }
     if (form.matches("[data-new-order]")) {
