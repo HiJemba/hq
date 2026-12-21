@@ -26,7 +26,7 @@
   const USAGE_PUBLISH_MS = 30 * 60 * 1000;
   const RUNNING_LABEL = "calisiyor";
   const RUNNING_MAX_MS = 90 * 60 * 1000;
-  const REFRESH_MS = 90000;
+  const REFRESH_MS = 5 * 60000;  // 5 min: keeps the shared hourly GitHub limit well clear
   const TOKEN_KEY = "hq-web-token";
   const LANG_KEY = "hq-web-lang";
   const NAME_KEY = "hq-web-name";
@@ -62,21 +62,63 @@
   const paras = (text) => String(text || "").split(/\n\s*\n/).filter(x => x.trim()).map(x => `<p>${esc(x)}</p>`).join("");
 
   class GitHubError extends Error {
-    constructor(status, message) { super(`GitHub ${status}: ${message}`.slice(0, 300)); this.status = status; }
+    constructor(status, message, reset) {
+      super(`GitHub ${status}: ${message}`.slice(0, 300)); this.status = status;
+      this.rateLimited = (status === 403 || status === 429) && (reset !== null || /rate limit/i.test(String(message)));
+      this.resetAt = reset;  // Date when the hourly GitHub limit opens again, if known
+    }
   }
 
+  // GitHub allows 5,000 API calls an hour per account (Cem and Melike share one). Answers that did not
+  // change come back as "304 Not Modified" when we send the ETag we saw last time, and those are free.
+  const etags = new Map();
+  let rateResetAt = null;
   async function gh(path, {method = "GET", body, raw = false} = {}) {
-    const res = await fetch(path.startsWith("https://") ? path : `${API}/${path}`, {
+    const url = path.startsWith("https://") ? path : `${API}/${path}`;
+    const cached = method === "GET" && !raw ? etags.get(url) : null;
+    if (rateResetAt && Date.now() < rateResetAt.getTime()) {
+      if (cached) return cached.data;
+      throw new GitHubError(403, "API rate limit exceeded", rateResetAt);
+    }
+    const res = await fetch(url, {
       method, cache: "no-store",
       headers: {"Accept": raw ? "application/vnd.github.raw" : "application/vnd.github+json",
                 "Authorization": `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28",
+                ...(cached ? {"If-None-Match": cached.etag} : {}),
                 ...(body !== undefined ? {"Content-Type": "application/json"} : {})},
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+    if (res.status === 304 && cached) return cached.data;
     const text = await res.text();
     let out = null; try { out = text ? JSON.parse(text) : {}; } catch (_) { out = text; }
-    if (!res.ok) throw new GitHubError(res.status, (out && out.message) || res.statusText);
+    if (!res.ok) {
+      const remaining = res.headers.get("x-ratelimit-remaining"), reset = Number(res.headers.get("x-ratelimit-reset"));
+      const retry = Number(res.headers.get("retry-after"));
+      const limited = (res.status === 403 || res.status === 429) && (remaining === "0" || retry > 0 || /rate limit/i.test((out && out.message) || ""));
+      let resetAt = null;
+      if (limited) {
+        resetAt = reset ? new Date(reset * 1000) : new Date(Date.now() + (retry > 0 ? retry * 1000 : 15 * 60000));
+        rateResetAt = resetAt;
+        if (cached) return cached.data;  // keep showing the last known answer
+      }
+      throw new GitHubError(res.status, (out && out.message) || res.statusText, resetAt);
+    }
+    const etag = res.headers.get("etag");
+    if (etag && method === "GET" && !raw) etags.set(url, {etag, data: out});
     return out;
+  }
+
+  function rateLimitText(e) {
+    const tr = lang === "tr", at = e && e.resetAt ? e.resetAt.toLocaleTimeString(tr ? "tr-TR" : "en-CA", {hour: "2-digit", minute: "2-digit"}) : "";
+    return tr ? `GitHub'ın saatlik sorgu limiti doldu${at ? `, ${at}'de açılır` : ""}. Girişin duruyor; panel o saatte kendini yeniler.`
+              : `GitHub's hourly request limit is used up${at ? `; it opens again at ${at}` : ""}. You stay signed in; the panel refreshes itself then.`;
+  }
+
+  function showRateLimit(e) {
+    $("main").innerHTML = `<section class="panel"><p class="notice">${esc(rateLimitText(e))}</p><button type="button" data-reload>${esc(t.reload)}</button></section>`;
+    const wait = e && e.resetAt ? Math.max(5000, e.resetAt.getTime() - Date.now() + 5000) : 15 * 60000;
+    clearTimeout(showRateLimit.timer);
+    showRateLimit.timer = setTimeout(() => { rateResetAt = null; start(); }, wait);
   }
 
   async function pool(items, size, fn) {
@@ -336,6 +378,8 @@
     const knownIncluded = old.included_source === "github" && Number(old.included_minutes) > 0 ? Number(old.included_minutes) : null;
     const base = {included_minutes: knownIncluded || DEFAULT_INCLUDED, included_source: knownIncluded ? "github" : "config", resets_on: old.resets_on || resets};
     const usage = typeof old.used_minutes === "number" ? {...old, ...base} : null;
+    const fresh_enough = old.source === "billing" && old.updated_at && now - new Date(old.updated_at) < USAGE_PUBLISH_MS;
+    if (fresh_enough && usage) return usage;
     const live = viewer() ? null : await githubBilling(now);
     if (!live) {
       // No billing access with this token (classic tokens can't read org billing): the admin's browser
@@ -969,6 +1013,7 @@
       const y = window.scrollY; render(); window.scrollTo(0, y);
     } catch (e) {
       if (mine !== session) return;
+      if (e.rateLimited) { if (data) toast(rateLimitText(e)); else showRateLimit(e); return; }
       if (e.status === 401) { signOut(lang === "tr" ? "GitHub anahtarı geçersiz ya da süresi dolmuş. Yeni anahtarla tekrar giriş yap." : "The GitHub key is invalid or expired. Sign in again with a new key."); return; }
       if (e.status === 404) { signOut(noAccess(e)); return; }
       if (!quietFail || !data) $("main").innerHTML = `<section class="panel"><p class="notice">${esc(t.reports_error)}: ${esc(e.message)}</p><button type="button" data-reload>${esc(t.reload)}</button></section>`;
@@ -1000,6 +1045,7 @@
       if (mine !== session) return;
     } catch (e) {
       if (mine !== session) return;
+      if (e.rateLimited) return showRateLimit(e);
       if (e.status === 401) return signOut(lang === "tr" ? "GitHub bu anahtarı kabul etmedi. Yeni bir anahtar oluşturup tekrar dene." : "GitHub rejected this key. Create a new one and try again.");
       if (e.status === 404 || e.status === 403) return signOut(noAccess(e));
       $("main").innerHTML = `<section class="panel"><p class="notice">${esc(t.reports_error)}: ${esc(e.message)}</p><button type="button" data-reload>${esc(t.reload)}</button></section>`;
