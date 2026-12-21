@@ -53,3 +53,4 @@ details.repbody[open]>summary:after{content:" Kapat ▴"}html[lang=en] details.r
 .md pre.mdcode{background:#F4FBFF;border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;overflow-x:auto;font-size:.8rem}
 .md blockquote{margin:.5rem 0;padding:.3rem .8rem;border-left:4px solid var(--cyan);background:#F4FBFF;border-radius:6px}
 .md hr{border:0;border-top:1px solid var(--line);margin:1rem 0}.md table{min-width:0;font-size:.85rem}.md .table-wrap{margin:.5rem 0}
+.usagebar a.ufix{color:#7fe3f5;font-weight:700;white-space:nowrap}

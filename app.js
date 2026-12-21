@@ -33,7 +33,7 @@
   const ROLE_KEY = "hq-web-role";  // "viewer" = read-only reviewer who sends suggestions to Cem
   const SUGGEST_LABEL = "hq-oneri";
   const VIEWER_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=HiJemba%20HQ%20inceleme&description=Read-only%20HQ%20web%20panel&expires_in=90&contents=read&issues=write&pull_requests=read&checks=read";  // who is using this device (e.g. Melike on Cem's account); shown in records
-  const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow&description=HiJemba%20HQ%20web%20panel";
+  const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow,read:org,manage_billing:enterprise&description=HiJemba%20HQ%20web%20panel";
   const TOKEN_RE = /^(ghp_|github_pat_|gho_|ghu_)[A-Za-z0-9_]{20,255}$/;
   const OUTCOMES = {approve: ["karar:onaylandi", "Onaylandı"], reject: ["karar:reddedildi", "Reddedildi"], answer: ["karar:yanitlandi", "Yanıtlandı"]};
   const OUTCOME_BY_LABEL = Object.fromEntries(Object.entries(OUTCOMES).map(([k, v]) => [v[0], k]));
@@ -355,7 +355,7 @@
     const fresh = {used_minutes: live.used, updated_at: now.toISOString().slice(0, 19) + "Z", source: "billing", resets_on: resets,
                    ...(live.included ? {included_minutes: live.included, included_source: "github"} : {included_minutes: base.included_minutes, included_source: base.included_source})};
     const age = old.updated_at ? now - new Date(old.updated_at) : Infinity;
-    if ((old.used_minutes !== fresh.used_minutes || old.included_minutes !== fresh.included_minutes) && age >= USAGE_PUBLISH_MS) {
+    if (old.source !== "billing" || ((old.used_minutes !== fresh.used_minutes || old.included_minutes !== fresh.included_minutes) && age >= USAGE_PUBLISH_MS)) {
       writeData(USAGE_PATH, fresh, shared.sha, `HQ web panel: Actions usage ${fresh.used_minutes}/${fresh.included_minutes} min`).catch(() => {});
     }
     return fresh;
@@ -648,7 +648,7 @@
     const resets = r && !isNaN(r) ? (tr ? `${r.getUTCDate()} ${months[r.getUTCMonth()]}` : r.toLocaleDateString("en-CA", {month: "short", day: "numeric", timeZone: "UTC"})) : "";
     const tags = [];
     if (u.source === "estimate") tags.push(tr ? "tahmini" : "estimated");
-    if (u.included_source === "config") tags.push(tr ? "limit GitHub'dan okunamadı, varsayılan" : "limit not readable from GitHub, default");
+    if (u.included_source === "config") tags.push(u.source === "billing" ? (tr ? "limit: Enterprise planı" : "limit: Enterprise plan") : (tr ? "limit varsayılan" : "default limit"));
     const upd = u.updated_at ? new Date(u.updated_at) : null;
     const updTxt = upd && !isNaN(upd) ? upd.toLocaleString(tr ? "tr-TR" : "en-CA", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "";
     const warn = level === "over" ? (tr ? "Limit doldu: ek harcama bütçesi 0 $ olduğu için GitHub testleri ve HQ.exe derlemesi ay başına kadar durur." : "Limit reached: with a $0 overage budget, GitHub tests and the HQ.exe build stop until the month resets.")
@@ -656,6 +656,7 @@
     const meta = [typeof u.today_minutes === "number" ? `${tr ? "bugün" : "today"}: ${num(u.today_minutes)} ${unit}` : "",
                   resets ? `${tr ? "sıfırlanma" : "resets"}: ${resets}` : "", updTxt ? `${esc(t.minutes_updated)} ${esc(updTxt)}` : ""].filter(Boolean).join(" · ");
     return `<div class="ubin">${label}<span class="unum"><strong>${num(used)}</strong> / ${num(inc)} ${unit} · ${tr ? "%" + pct : pct + "%"}${tags.length ? ` <i>(${esc(tags.join(", "))})</i>` : ""}</span>` +
+      (u.source === "estimate" && !viewer() ? `<a class="ufix" href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">${tr ? "Gerçek sayı için anahtarına izin ekle" : "Add a token permission for exact numbers"}</a>` : "") +
       `<span class="umeter" aria-hidden="true"><span data-w="${Math.min(100, pct)}"></span></span><span class="umeta">${meta}</span>` +
       (warn ? `<span class="uwarn">${esc(warn)}</span>` : "") + `</div>|${level}`;
   }
