@@ -54,3 +54,18 @@ details.repbody[open]>summary:after{content:" Kapat ▴"}html[lang=en] details.r
 .md blockquote{margin:.5rem 0;padding:.3rem .8rem;border-left:4px solid var(--cyan);background:#F4FBFF;border-radius:6px}
 .md hr{border:0;border-top:1px solid var(--line);margin:1rem 0}.md table{min-width:0;font-size:.85rem}.md .table-wrap{margin:.5rem 0}
 .usagebar a.ufix{color:#7fe3f5;font-weight:700;white-space:nowrap}
+.uchip{display:inline-flex;align-items:center;gap:.4rem;margin-left:auto;margin-right:.4rem;padding:.25rem .75rem;border-radius:999px;background:#0B3B6E;color:#fff;font:500 .76rem "Plus Jakarta Sans",sans-serif;white-space:nowrap}
+.uchip:empty{display:none}.uchip b{font-weight:800}.uchip strong{font-size:.86rem}.uchip i{font-style:normal;opacity:.75}
+.uchip .umeter{display:inline-block;width:70px;height:6px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
+.uchip .umeter span{display:block;height:100%;background:#00C4AF;border-radius:99px}
+.uchip.mid .umeter span{background:#ffb84d}.uchip.high,.uchip.over{background:#a61e1e}.uchip.high .umeter span,.uchip.over .umeter span{background:#fff}
+.uchip a.ufix{color:#7fe3f5;font-weight:700}
+@media(max-width:640px){.uchip{font-size:.7rem;padding:.2rem .55rem}.uchip b,.uchip .umeter{display:none}}
+@media(min-width:1100px){
+  .team .agentbar{grid-template-columns:repeat(8,minmax(0,1fr));gap:.45rem}
+  .team .agentbtn{padding:.5rem .55rem}
+  .team .agentbtn strong{font-size:.86rem;display:flex;flex-wrap:wrap;align-items:center;gap:.2rem}
+  .team .agentbtn small{font-size:.68rem}
+  .team .agentbtn .live,.team .agentbtn .halt{margin-left:0;font-size:.6rem}
+  .team .counts{gap:.2rem}.team .cnt{font-size:.64rem;padding:.05rem .35rem}
+}

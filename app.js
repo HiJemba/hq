@@ -630,48 +630,36 @@
     return patch.split("\n").map(l => `<span class="${l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l)}</span>`).join("");
   }
 
-  // Same markup and colours as the desktop panel's sticky bar (control_center._usage_bar).
-  function usageBar(d) {
+  // Compact minutes chip on the right of the "Agent Ekibi" title (Cem, 2026-12-21); full details in its tooltip.
+  function paintUsage(d) {
+    const bar = document.getElementById("usagebar");
+    if (bar) bar.hidden = true;
+    const el = document.getElementById("uchip");
     const u = d && d.usage;
-    if (!u) return "";
+    if (!el || !u) return;
     const tr = lang === "tr", unit = tr ? "dk" : "min";
     const num = (n) => Math.round(n).toLocaleString(tr ? "tr-TR" : "en-CA");
     const inc = Number(u.included_minutes) || DEFAULT_INCLUDED;
-    const label = `<b>${esc(t.minutes)}</b>`;
     if (u.missing || typeof u.used_minutes !== "number") {
-      return `<div class="ubin">${label}<span class="unote">${esc(tr ? (viewer() ? "henüz sayı yok: Cem panele girince gelir" : "hesaplanıyor…") : (viewer() ? "no number yet: appears once Cem opens the panel" : "counting…"))}</span><span class="umeta">/ ${num(inc)} ${unit}</span></div>`;
+      el.className = "uchip";
+      el.innerHTML = `<b>Actions</b> ${esc(tr ? (viewer() ? "sayı yok" : "hesaplanıyor…") : (viewer() ? "no number" : "counting…"))}`;
+      return;
     }
-    const used = u.used_minutes, ratio = inc ? used / inc : 0, pct = Math.round(ratio * 100);
+    const ratio = inc ? u.used_minutes / inc : 0, pct = Math.round(ratio * 100);
     const level = ratio >= 1 ? "over" : ratio >= 0.9 ? "high" : ratio >= 0.7 ? "mid" : "ok";
-    const months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-    const r = u.resets_on ? new Date(u.resets_on + "T00:00:00Z") : null;
-    const resets = r && !isNaN(r) ? (tr ? `${r.getUTCDate()} ${months[r.getUTCMonth()]}` : r.toLocaleDateString("en-CA", {month: "short", day: "numeric", timeZone: "UTC"})) : "";
-    const tags = [];
-    if (u.source === "estimate") tags.push(tr ? "tahmini" : "estimated");
-    if (u.included_source === "config") tags.push(u.source === "billing" ? (tr ? "limit: Enterprise planı" : "limit: Enterprise plan") : (tr ? "limit varsayılan" : "default limit"));
     const upd = u.updated_at ? new Date(u.updated_at) : null;
-    const updTxt = upd && !isNaN(upd) ? upd.toLocaleString(tr ? "tr-TR" : "en-CA", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "";
-    const warn = level === "over" ? (tr ? "Limit doldu: ek harcama bütçesi 0 $ olduğu için GitHub testleri ve HQ.exe derlemesi ay başına kadar durur." : "Limit reached: with a $0 overage budget, GitHub tests and the HQ.exe build stop until the month resets.")
-      : level === "high" ? (tr ? "Limite çok yakın. Gereksiz PR/push'ları azalt." : "Close to the limit. Cut unneeded PR updates and pushes.") : "";
-    const meta = [typeof u.today_minutes === "number" ? `${tr ? "bugün" : "today"}: ${num(u.today_minutes)} ${unit}` : "",
-                  resets ? `${tr ? "sıfırlanma" : "resets"}: ${resets}` : "", updTxt ? `${esc(t.minutes_updated)} ${esc(updTxt)}` : ""].filter(Boolean).join(" · ");
-    return `<div class="ubin">${label}<span class="unum"><strong>${num(used)}</strong> / ${num(inc)} ${unit} · ${tr ? "%" + pct : pct + "%"}${tags.length ? ` <i>(${esc(tags.join(", "))})</i>` : ""}</span>` +
-      (u.source === "estimate" && !viewer() ? `<a class="ufix" href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">${tr ? "Gerçek sayı için anahtarına izin ekle" : "Add a token permission for exact numbers"}</a>` : "") +
-      `<span class="umeter" aria-hidden="true"><span data-w="${Math.min(100, pct)}"></span></span><span class="umeta">${meta}</span>` +
-      (warn ? `<span class="uwarn">${esc(warn)}</span>` : "") + `</div>|${level}`;
-  }
-
-  function paintUsage(d) {
-    const el = document.getElementById("usagebar");
-    if (!el) return;
-    const out = usageBar(d);
-    const [html, level] = out.includes("</div>|") ? out.split("</div>|").map((x, k) => k ? x : x + "</div>") : [out, ""];
-    el.innerHTML = html;
-    el.className = html ? `usagebar${level ? " " + level : ""}` : "";
-    el.hidden = !html;
-    // The page's CSP forbids inline style attributes; setting the width through the DOM is allowed.
-    const fill = el.querySelector(".umeter span[data-w]");
-    if (fill) fill.style.width = `${fill.dataset.w}%`;
+    const tip = [`${t.minutes}: ${num(u.used_minutes)} / ${num(inc)} ${unit}`,
+      u.source === "estimate" ? (tr ? "tahmini" : "estimated") : (tr ? "GitHub faturalama verisi" : "GitHub billing data"),
+      typeof u.today_minutes === "number" ? `${tr ? "bugün" : "today"}: ${num(u.today_minutes)} ${unit}` : "",
+      u.resets_on ? `${tr ? "sıfırlanma" : "resets"}: ${u.resets_on}` : "",
+      upd && !isNaN(upd) ? `${t.minutes_updated} ${upd.toLocaleString(tr ? "tr-TR" : "en-CA", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})}` : "",
+      level === "over" ? (tr ? "Limit doldu: GitHub testleri ay başına kadar durur." : "Limit reached: GitHub tests stop until the month resets.") : ""].filter(Boolean).join(" · ");
+    el.className = `uchip ${level}`;
+    el.title = tip;
+    el.innerHTML = `<b>GitHub Actions</b> <strong>${num(u.used_minutes)}</strong> / ${num(inc)} ${unit} · ${tr ? "%" + pct : pct + "%"}` +
+      `${u.source === "estimate" ? ` <i>(${tr ? "tahmini" : "est."})</i>` : ""}<span class="umeter" aria-hidden="true"><span></span></span>` +
+      (u.source === "estimate" && !viewer() ? ` <a class="ufix" href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">${tr ? "izin ekle" : "add permission"}</a>` : "");
+    el.querySelector(".umeter span").style.width = `${Math.min(100, Math.max(pct, 1))}%`;
   }
 
   function kpis(d) {
@@ -740,7 +728,7 @@
     const running = d.reports.filter(r => r.running).map(r => r.agent);
     const status = running.length ? `<p class="livebar on"><span class="dot"></span>${esc(t.running_now)}: <strong>${esc(running.join(", "))}</strong></p>`
                                   : `<p class="livebar"><span class="dot"></span>${esc(t.running_none)}</p>`;
-    return `<section class="panel team" id="team"><h2>${esc(t.team)}</h2>${status}<div class="agentbar">${buttons.join("")}</div></section>${details.join("")}`;
+    return `<section class="panel team" id="team"><h2 class="withcount">${esc(t.team)}<span id="uchip" class="uchip" role="status"></span></h2>${status}<div class="agentbar">${buttons.join("")}</div></section>${details.join("")}`;
   }
 
   function reviewPanel(d) {
@@ -952,9 +940,9 @@
   function render() {
     header();
     const d = data;
-    paintUsage(d);
     $("main").innerHTML = (viewer() ? viewerBanner() : "") + (viewer() ? "" : recipientsPanel(d)) + kpis(d) + sectionNav(d) + teamPanel(d) + openWorkPanel(d) + reviewPanel(d) + decisionsPanel(d) +
       newOrderPanel() + workforcePanel(d) + reportsPanel(d) + decisionLogPanel(d);
+    paintUsage(d);
     setupAccordions();
     const target = location.hash && document.getElementById(location.hash.slice(1));
     if (target && target.classList.contains("agentdetail")) target.scrollIntoView();
