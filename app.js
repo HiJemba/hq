@@ -629,7 +629,7 @@
   function header() {
     const d = data;
     const pending = d ? d.decisions.filter(x => !x.outcome && x.state === "open").length : 0;
-    const links = d ? `<nav class="toplinks"><a href="#decisions">${esc(t.decisions)}${pending ? ` <b>${pending}</b>` : ""}</a>` +
+    const links = d ? `<nav class="toplinks"><a class="neworderbtn" href="#new-order">＋ ${esc(t.new_order)}</a><a href="#decisions">${esc(t.decisions)}${pending ? ` <b>${pending}</b>` : ""}</a>` +
       `<a href="#workforce"${d.workforce && d.workforce.emergency_stop ? ` class="alarm"` : ""}>${esc(t.wf_title)}</a>` +
       (d.recipients && !viewer() ? `<a href="#recipients">${esc(t.recipients)}</a>` : "") + "</nav>" : "";
     const who = me ? `<span class="whoami">${esc(t.signed_in_as)}: <strong>${esc(actor())}</strong>${localStorage.getItem(NAME_KEY) ? ` <small>(@${esc(me.login)})</small>` : ""}${viewer() ? ` <span class="badge">${lang === "tr" ? "İnceleme" : "Review"}</span>` : ""} <button type="button" class="ghost" data-logout>${esc(t.logout)}</button></span>` : "";

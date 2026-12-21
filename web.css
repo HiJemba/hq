@@ -39,3 +39,5 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
 .suggest.reject{background:#fff5f5;border-color:#ffa8a8;color:var(--bad)}
 .suggestform textarea{width:100%;margin:.6rem 0 .2rem;font-family:inherit}
 .viewerbar{background:#f3f0ff;border-color:#d0bfff;color:#5f3dc4}
+.toplinks a.neworderbtn{background:var(--grad);color:#fff;border-color:transparent}
+.toplinks a.neworderbtn:hover{filter:brightness(1.05);background:var(--grad)}
