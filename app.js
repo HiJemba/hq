@@ -518,6 +518,17 @@
       `<button class="ghost" type="button" data-vote="note">${tr ? "Sadece not gönder" : "Send note only"}</button></div></form>`;
   }
 
+  // Work the person just finished here. It leaves the screen at once, and stays gone even if GitHub's
+  // lists still return the old state for a moment.
+  const HANDLED_MS = 5 * 60000;
+  const handled = new Map();  // "pr:<repo>#<n>" or "karar:<n>" -> {at, patch}
+  function applyHandled(d) {
+    for (const [key, h] of handled) if (Date.now() - h.at > HANDLED_MS) handled.delete(key);
+    d.pulls = d.pulls.filter(p => !handled.has(`pr:${p.full_repo}#${p.number}`));
+    d.decisions = d.decisions.map(x => { const h = handled.get(`karar:${x.number}`); return h && !x.outcome ? {...x, ...h.patch} : x; });
+    return d;
+  }
+
   async function collect() {
     const issues = (await gh(`repos/${REPORT_REPO}/issues?labels=${REPORT_LABEL}&state=open&per_page=50`)).filter(x => !x.pull_request);
     const openIssues = await gh(`repos/${REPORT_REPO}/issues?state=open&per_page=100`);
@@ -575,7 +586,7 @@
       readData(STATE_PATH, null).then(r => r.value ? normState(r.value) : {emergency_stop: false, stopped: [], log: []}).catch(() => null),
       fetchUsage(),
     ]);
-    return {status: "ok", reports, pulls, tasks, agent_stats: stats, recent, decisions, recipients, workforce, usage, suggestions};
+    return applyHandled({status: "ok", reports, pulls, tasks, agent_stats: stats, recent, decisions, recipients, workforce, usage, suggestions});
   }
 
   // ---------- writes (ports of PullRequestActions, DecisionActions, AgentTasks, RecipientStore, WorkforceStore) ----------
@@ -766,20 +777,40 @@
     return `<section class="summary" aria-label="${esc(t.dashboard)}">` +
       `<a class="kpi" href="#team"><span>${esc(t.kpi_brought)}</span><strong>${sum("total")}</strong></a>` +
       `<a class="kpi" href="#team"><span>${esc(t.kpi_approved)}</span><strong>${sum("merged")}</strong></a>` +
-      `<a class="kpi" href="#review"><span>${esc(t.kpi_waiting)}</span><strong>${sum("open")}</strong></a>` +
+      `<a class="kpi" href="#review"><span>${esc(t.kpi_waiting)}</span><strong>${readyPrs(d).length}</strong></a>` +
       `<a class="kpi" href="#open-work"><span>${esc(t.kpi_tasks)}</span><strong>${new Set(d.tasks.map(x => x.number)).size}</strong></a></section>`;
   }
 
-  function sectionNav(d) {
-    const running = d.reports.filter(r => r.running).length;
-    const waiting = d.pulls.filter(p => p.agent).length;
-    const pending = d.decisions.filter(x => !x.outcome && x.state === "open").length;
-    const item = (href, label, count, cls) => `<a href="#${href}"${cls ? ` class="${cls}"` : ""}>${esc(label)}${count ? ` <b>${count}</b>` : ""}</a>`;
-    return `<nav class="secnav" aria-label="${esc(t.nav_label)}">` +
-      item("team", t.team + (running ? ` · ${running} ${t.nav_running}` : ""), 0, running ? "on" : "") +
-      item("open-work", t.open_work, new Set(d.tasks.map(x => x.number)).size) + item("review", t.review_title, waiting) + item("decisions", t.decisions, pending) + item("new-order", t.new_order) +
-      item("workforce", t.wf_title) + item("reports", t.agent_reports) + item("decision-log", t.decision_log) +
-      (d.recipients && !viewer() ? item("recipients", t.recipients) : "") + "</nav>";
+  const pendingDecisions = (d) => d.decisions.filter(x => !x.outcome && x.state === "open");
+  // Ready = tests passed (or none) and no conflict; the rest wait in their own folded group (Cem, 2026-12-21).
+  const isReady = (p) => !p.conflict && ["passing", "none"].includes((p.checks || {}).state || "none");
+  const readyPrs = (d) => d.pulls.filter(p => p.agent && isReady(p));
+
+  // Page tabs (Cem, 2026-12-22): equal-size buttons with their number underneath, always on screen;
+  // the open one is green. Each tab shows only its own page, so nothing has to be scrolled for.
+  function tabList(d) {
+    const running = d.reports.filter(r => r.running).length, wf = d.workforce;
+    const stopped = wf ? (wf.emergency_stop ? ROSTER.length : wf.stopped.length) : 0;
+    return [
+      {id: "decisions", label: t.tab_decisions, count: pendingDecisions(d).length, todo: true},
+      {id: "review", label: t.tab_review, count: readyPrs(d).length, todo: true},
+      {id: "team", label: t.team, count: `${running}/${ROSTER.length}`, live: running > 0, hint: `${running} ${t.nav_running}`},
+      {id: "open-work", label: t.open_work, count: new Set(d.tasks.map(x => x.number)).size},
+      {id: "new-order", label: t.new_order, count: "+"},
+      {id: "reports", label: t.agent_reports, count: d.reports.length},
+      {id: "workforce", label: t.wf_title, count: wf ? ROSTER.length - stopped : "?", alarm: !!(wf && wf.emergency_stop), hint: `${stopped} ${t.wf_stopped_n}`},
+      ...(viewer() ? [] : [{id: "recipients", label: t.recipients, count: d.recipients ? d.recipients.length : "?"}]),
+    ];
+  }
+
+  function paintTabs() {
+    const nav = $("#tabs");
+    nav.hidden = !data;
+    nav.setAttribute("aria-label", t.nav_label);
+    nav.innerHTML = !data ? "" : tabList(data).map(x => {
+      const cls = [x.id === tab ? "on" : "", x.todo && x.count ? "todo" : "", x.live ? "live-tab" : "", x.alarm ? "alarm" : ""].filter(Boolean).join(" ");
+      return `<a href="#${x.id}"${cls ? ` class="${cls}"` : ""}${x.id === tab ? ' aria-current="page"' : ""}${x.hint ? ` title="${esc(x.hint)}"` : ""}><span>${esc(x.label)}</span><b>${esc(x.count)}</b></a>`;
+    }).join("");
   }
 
   function openWorkPanel(d) {
@@ -830,6 +861,9 @@
     return `<section class="panel team" id="team"><h2 class="withcount">${esc(t.team)}<span id="uchip" class="uchip" role="status"></span></h2>${status}<div class="agentbar">${buttons.join("")}</div></section>${details.join("")}`;
   }
 
+  // When a list is empty, point to the other list that still waits for the person.
+  const nextUp = (id, count, label) => count ? `<p><a class="btnlink" href="#${id}">${esc(label)} (${count}) →</a></p>` : "";
+
   function reviewPanel(d) {
     const prs = d.pulls.filter(p => p.agent);
     const card = p => {
@@ -842,7 +876,7 @@
         `<pre class="diff">${esc(t.loading)}</pre></details>`).join("");
       const attrs = `data-repo="${esc(p.full_repo)}" data-number="${p.number}" data-sha="${esc(p.head_sha)}"`;
       const mergeAttrs = p.conflict ? ` disabled data-conflict title="${esc(t.conflict_hint)}"` : "";
-      return `<article class="prcard"><div class="prtop"><div class="who"><span class="av">${esc(p.agent)}</span><div><h3>${esc(p.title)}</h3>` +
+      return `<article class="prcard" data-card="pr:${esc(p.full_repo)}#${p.number}"><div class="prtop"><div class="who"><span class="av">${esc(p.agent)}</span><div><h3>${esc(p.title)}</h3>` +
         `<small>${esc(p.repo)} #${p.number} · ${link(p.url, t.view_github)}</small></div></div>${badge}</div><div class="fields">${fields}</div>` +
         `<h4>${esc(t.code_change)} · ${p.files_changed || 0} ${esc(t.files)} <span class="plus">+${p.additions || 0}</span> <span class="minus">−${p.deletions || 0}</span></h4>${diffs}` +
         (p.conflict ? `<p class="notice conflictnote">${esc(t.conflict_hint)}</p>` : "") +
@@ -851,29 +885,27 @@
           : `<div class="actions"><button class="primary" data-pr-action="merge" ${attrs}${mergeAttrs}>${esc(t.merge)}</button>` +
             `<button class="danger" data-pr-action="close" ${attrs}>${esc(t.close_pr)}</button></div>`) + `</article>`;
     };
-    // Ready = tests passed (or none) and no conflict; the rest wait in their own folded group (Cem, 2026-12-21).
-    const ready = p => !p.conflict && ["passing", "none"].includes((p.checks || {}).state || "none");
-    const ok = prs.filter(ready), wait = prs.filter(p => !ready(p));
+    const ok = prs.filter(isReady), wait = prs.filter(p => !isReady(p));
     const tr = lang === "tr";
-    const cards = (ok.map(card).join("") || `<p class="notice">${esc(prs.length ? (tr ? "Birleştirmeye hazır iş yok; hepsinin testi sürüyor ya da düzeltiliyor." : "Nothing ready to merge; all are still testing or being fixed.") : t.no_agent_prs)}</p>`) +
+    const cards = (ok.map(card).join("") || `<p class="notice">${esc(prs.length ? (tr ? "Birleştirmeye hazır iş yok; hepsinin testi sürüyor ya da düzeltiliyor." : "Nothing ready to merge; all are still testing or being fixed.") : t.no_agent_prs)}</p>${nextUp("decisions", pendingDecisions(d).length, t.next_decisions)}`) +
       (wait.length ? `<details class="notready"><summary>${tr ? "Testi henüz geçmemiş" : "Tests not passed yet"} <span class="cnt">${wait.length}</span>` +
         `<small>${tr ? "Testi süren, kırmızı olan ya da çakışan işler. Ajanlar düzeltiyor; hazır olunca yukarı çıkar." : "Still testing, failing or conflicting. Agents are fixing them; they move up once ready."}</small></summary>${wait.map(card).join("")}</details>` : "");
     return `<section class="panel review" id="review"><h2 class="withcount">${esc(t.review_title)}${remaining(ok.length)}</h2><p class="sub">${esc(t.review_sub)}</p>${cards}</section>`;
   }
 
   function decisionsPanel(d) {
-    const pending = d.decisions.filter(x => !x.outcome && x.state === "open");
+    const pending = pendingDecisions(d);
     const cards = pending.map(x => {
       const who = esc(x.proposer || "?");
       let fields = `<div><h4>${esc(t.question)}</h4>${paras(x.question)}</div>`;
       if (x.proposal) fields += `<div><h4>${esc(t.proposal)}</h4>${paras(x.proposal)}</div>`;
-      return `<article class="prcard decision"><div class="prtop"><div class="who"><span class="av">${who}</span><div><h3>${link(x.url, `#${x.number} · ${x.title}`)}</h3>` +
+      return `<article class="prcard decision" data-card="karar:${Number(x.number)}"><div class="prtop"><div class="who"><span class="av">${who}</span><div><h3>${link(x.url, `#${x.number} · ${x.title}`)}</h3>` +
         `<small>${esc(t.proposer)}: ${who} · ${esc(String(x.created_at || "").slice(0, 10))}</small></div></div></div><div class="fields">${fields}</div>` +
         suggestionHtml(`karar:${x.number}`) + (viewer() ? suggestForm(`karar:${x.number}`, `karar #${x.number} ${x.title}`) :
         `<form class="decisionform" data-decision="${Number(x.number)}"><textarea name="note" rows="2" maxlength="3000" placeholder="${esc(t.decision_note)}" aria-label="${esc(t.note)}"></textarea>` +
         `<div class="actions"><button class="primary" type="button" data-outcome="approve">${esc(t.approve_d)}</button>` +
         `<button class="danger" type="button" data-outcome="reject">${esc(t.reject_d)}</button><button class="ghost" type="button" data-outcome="answer">${esc(t.answer_d)}</button></div></form>`) + `</article>`;
-    }).join("") || `<p class="notice">${esc(t.decisions_none)}</p>`;
+    }).join("") || `<p class="notice">${esc(t.decisions_none)}</p>${nextUp("review", readyPrs(d).length, t.next_review)}`;
     return `<section class="panel review decisions" id="decisions"><h2 class="withcount">${esc(t.decisions)}${remaining(pending.length)}</h2>${cards}</section>`;
   }
 
@@ -943,12 +975,12 @@
   }
 
   function recipientsPanel(d) {
-    const head = `<div class="prtop"><h2>${esc(t.recipients)}${d.recipients ? ` <span class="cnt">${d.recipients.length}</span>` : ""}</h2><a class="back" href="#top">✕ ${esc(t.close_detail)}</a></div>`;
-    if (d.recipients === null) return `<section class="panel agentdetail" id="recipients">${head}<p class="notice">${esc(t.recipients_unavailable)}</p></section>`;
+    const head = `<div class="prtop"><h2>${esc(t.recipients)}${d.recipients ? ` <span class="cnt">${d.recipients.length}</span>` : ""}</h2></div>`;
+    if (d.recipients === null) return `<section class="panel" id="recipients">${head}<p class="notice">${esc(t.recipients_unavailable)}</p></section>`;
     const row = (m) => `<div class="member"><input name="name" maxlength="80" value="${esc(m.name)}" placeholder="${esc(t.member_name)}" aria-label="${esc(t.member_name)}">` +
       `<input name="email" type="email" maxlength="254" value="${esc(m.email)}" placeholder="ornek@hijemba.com" aria-label="${esc(t.member_email)}">` +
       `<button type="button" class="memberdel" data-member-remove aria-label="${esc(t.member_remove)}" title="${esc(t.member_remove)}">✕</button></div>`;
-    return `<section class="panel agentdetail" id="recipients">${head}<p class="sub">${esc(t.recipients_hint)}</p><form class="taskform" data-recipients>` +
+    return `<section class="panel" id="recipients">${head}<p class="sub">${esc(t.recipients_hint)}</p><form class="taskform" data-recipients>` +
       `<div class="memberhead"><span>${esc(t.member_name)}</span><span>${esc(t.member_email)}</span></div>` +
       `<div class="members">${(d.recipients.length ? d.recipients : [{name: "", email: ""}]).map(row).join("")}</div>` +
       `<template data-member-template>${row({name: "", email: ""})}</template><div class="actions"><button type="button" class="ghost" data-member-add>${esc(t.member_add)}</button>` +
@@ -959,18 +991,15 @@
   const $ = (sel) => document.querySelector(sel);
 
   function header() {
-    const d = data;
-    const pending = d ? d.decisions.filter(x => !x.outcome && x.state === "open").length : 0;
-    const links = d ? `<nav class="toplinks"><a class="neworderbtn" href="#new-order">＋ ${esc(t.new_order)}</a><a href="#decisions">${esc(t.decisions)}${pending ? ` <b>${pending}</b>` : ""}</a>` +
-      `<a href="#workforce"${d.workforce && d.workforce.emergency_stop ? ` class="alarm"` : ""}>${esc(t.wf_title)}</a>` +
-      (d.recipients && !viewer() ? `<a href="#recipients">${esc(t.recipients)}</a>` : "") + "</nav>" : "";
     const who = me ? `<span class="whoami">${esc(t.signed_in_as)}: <strong>${esc(actor())}</strong>${localStorage.getItem(NAME_KEY) ? ` <small>(@${esc(me.login)})</small>` : ""}${viewer() ? ` <span class="badge">${lang === "tr" ? "İnceleme" : "Review"}</span>` : ""} <button type="button" class="ghost" data-logout>${esc(t.logout)}</button></span>` : "";
     $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span></div>` +
-      `${links}${who}<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
+      `${who}<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
     document.documentElement.lang = lang;
+    paintTabs();
   }
 
   function loginView(message) {
+    tab = null; paintTabs();
     $("header").innerHTML = `<div class="brand"><img src="logo.png" alt="HiJemba"><span class="tag">HQ</span></div>` +
       `<button type="button" class="lang" data-lang>${lang === "tr" ? "EN" : "TR"}</button>`;
     const tr = lang === "tr";
@@ -1000,58 +1029,94 @@
       : "Review mode: you can't merge or decide. Use the buttons under each card to send your suggestion to Cem. You can write work orders and messages to agents (screenshots only in Cem's sign-in)."}</p>`;
   }
 
-  // Collapsible sections (Cem, 2026-12-21): every panel shows only its title until clicked.
-  // Open/closed state is remembered in this browser; a link to a section (#id) opens it and scrolls there.
-  const ACC_KEY = "hq-open-sections";
-  const accOpen = () => new Set(JSON.parse(localStorage.getItem(ACC_KEY) || "[]"));
-  const accSet = (sec, on) => {
-    sec.classList.toggle("closed", !on);
-    const h = sec.querySelector(":scope > .acchead");
-    if (h) h.setAttribute("aria-expanded", on ? "true" : "false");
-  };
-  const accKey = (sec, h) => sec.id || (h.textContent || "").trim().slice(0, 40);
-  function setupAccordions() {
-    const open = accOpen(), want = location.hash.slice(1);
-    document.querySelectorAll("main > section.panel:not(.agentdetail):not(.ghconnect)").forEach(sec => {
-      const h = sec.querySelector(":scope > h2, :scope > .prtop");
-      if (!h || sec.classList.contains("acc")) return;
-      sec.classList.add("acc");
-      h.classList.add("acchead");
-      h.setAttribute("role", "button");
-      h.tabIndex = 0;
-      accSet(sec, open.has(accKey(sec, h)) || (want !== "" && sec.id === want));
-      const toggle = e => {
-        if (e.target.closest("a, button, input, label, textarea")) return;
-        const on = sec.classList.contains("closed"), set = accOpen(), key = accKey(sec, h);
-        accSet(sec, on);
-        if (on) set.add(key); else set.delete(key);
-        localStorage.setItem(ACC_KEY, JSON.stringify([...set]));
-        if (!on && sec.id && location.hash === "#" + sec.id) history.replaceState(null, "", location.pathname + location.search);
-      };
-      h.addEventListener("click", toggle);
-      h.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
-    });
+  let tab = null;  // id of the open tab
+  const tabOf = (id) => id.startsWith("agent-") ? "team" : id === "decision-log" ? "decisions" : id;
+  const hashId = () => location.hash.slice(1);
+
+  function pages(d) {
+    return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), "open-work": openWorkPanel(d),
+            "new-order": newOrderPanel(), reports: reportsPanel(d), workforce: workforcePanel(d), ...(viewer() ? {} : {recipients: recipientsPanel(d)})};
   }
-  function openTarget(id) {
-    const sec = id && document.getElementById(id);
-    if (!sec) return;
-    if (sec.classList.contains("closed")) accSet(sec, true);
-    setTimeout(() => sec.scrollIntoView({block: "start"}), 0);
+
+  // Shows the open tab's page and, on the team page, the agent named in the address.
+  function showTab() {
+    document.querySelectorAll("main > .tabpage").forEach(p => { p.hidden = p.dataset.page !== tab; });
+    document.querySelectorAll("main .agentdetail").forEach(x => x.classList.toggle("open", x.id === hashId()));
+    paintTabs();
   }
+
+  // Top of a page = just under the tab bar, without jumping back up to the logo.
+  const toPageTop = () => window.scrollTo(0, Math.min(window.scrollY, $("header").offsetHeight));
+
+  function go(id) {
+    if (!data || !id || !tabList(data).some(x => x.id === tabOf(id))) return;
+    tab = tabOf(id);
+    showTab();
+    if (id === tab) toPageTop(); else { const el = document.getElementById(id); if (el) el.scrollIntoView({block: "start"}); }
+  }
+  window.addEventListener("hashchange", () => go(hashId()));
   document.addEventListener("click", e => {
     const a = e.target.closest('a[href^="#"]');
-    if (a && a.getAttribute("href").length > 1) openTarget(a.getAttribute("href").slice(1));
+    if (a && a.getAttribute("href") === location.hash) go(hashId());  // same address: no hashchange fires
   });
 
+  // A repaint must not lose what the person is writing or a button that is still working, on any tab:
+  // those pieces of the old page are moved into the new one.
+  const FORM_KEYS = ["newOrder", "decision", "agentTask", "suggest", "recipients"];
+  const pieceKey = (el) => el.matches("form") ? "form:" + FORM_KEYS.filter(k => k in el.dataset).map(k => `${k}=${el.dataset[k]}`).join()
+    : el.dataset.card ? "card:" + el.dataset.card : "section:" + el.id;
+  const changed = (el) => (el.type === "checkbox" || el.type === "radio") ? el.checked !== el.defaultChecked
+    : (el.type !== "hidden" && el.type !== "file" && el.value !== el.defaultValue);
+  const isTyping = (el) => !!el && /^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName);
+  function keepPieces() {
+    const focus = document.activeElement, main = $("main");
+    const kept = [...main.querySelectorAll("form, article[data-card], section[id]")].filter(el => !("sent" in el.dataset) && ("busy" in el.dataset ||
+      (el.matches("form") && ("dirty" in el.dataset || (isTyping(focus) && el.contains(focus)) || ("newOrder" in el.dataset && shots.length > 0) || [...el.querySelectorAll("textarea, input")].some(changed)))));
+    const boxes = [...main.querySelectorAll("article[data-card]:not([data-busy]):not([data-sent]) .rejectbox")].map(b => [b.closest("article").dataset.card, b]);
+    // A fresh error stays readable when another card's action repaints the page.
+    const errors = [...main.querySelectorAll(".inlinemsg")].filter(m => Date.now() - Number(m.dataset.at) < 60000)
+      .map(m => [m.closest("form, article[data-card], section[id]"), m]).filter(([box]) => box && !kept.some(k => k.contains(box))).map(([box, m]) => [pieceKey(box), m]);
+    const open = [...main.querySelectorAll("details.notready[open], details.logmore[open]")].map(x => x.className);
+    return () => {
+      const fresh = new Map([...main.querySelectorAll("form, article[data-card], section[id]")].map(el => [pieceKey(el), el]));
+      kept.forEach(el => { const now = fresh.get(pieceKey(el)); if (now) now.replaceWith(el); });
+      boxes.forEach(([card, b]) => { const now = fresh.get("card:" + card), a = now && now.querySelector(":scope > .actions"); if (a) a.after(b); });
+      errors.forEach(([key, m]) => { const now = fresh.get(key); if (now) now.appendChild(m); });
+      open.forEach(c => { const x = main.querySelector("details." + c); if (x) x.open = true; });
+      if (isTyping(focus) && focus !== document.activeElement && main.contains(focus)) focus.focus({preventScroll: true});
+    };
+  }
+
   function render() {
+    const d = data, restore = keepPieces(), ids = tabList(d).map(x => x.id), first = !tab;
+    if (!ids.includes(tab)) {
+      const want = tabOf(hashId());
+      tab = ids.includes(want) ? want : pendingDecisions(d).length ? "decisions" : readyPrs(d).length ? "review" : "team";
+    }
     header();
-    const d = data;
-    $("main").innerHTML = (viewer() ? viewerBanner() : "") + (viewer() ? "" : recipientsPanel(d)) + kpis(d) + sectionNav(d) + teamPanel(d) + openWorkPanel(d) + reviewPanel(d) + decisionsPanel(d) +
-      newOrderPanel() + workforcePanel(d) + reportsPanel(d) + decisionLogPanel(d);
+    $("main").innerHTML = (viewer() ? viewerBanner() : "") +
+      Object.entries(pages(d)).map(([id, html]) => `<div class="tabpage" data-page="${id}">${html}</div>`).join("");
+    restore();
     paintUsage(d);
-    setupAccordions();
-    const target = location.hash && document.getElementById(location.hash.slice(1));
-    if (target && target.classList.contains("agentdetail")) target.scrollIntoView();
+    showTab();
+    if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) el.scrollIntoView({block: "start"}); }
+  }
+
+  // After an answer, merge or rejection: the card leaves at once and the next one takes its place under the tab bar.
+  function finishCard(button, patch) {
+    const card = button.closest("article[data-card]"), key = card.dataset.card, page = card.closest(".tabpage");
+    const cards = () => [...$(`.tabpage[data-page="${page.dataset.page}"]`).querySelectorAll("section > article[data-card]")];
+    const index = cards().indexOf(card), box = card.getBoundingClientRect(), focus = document.activeElement;
+    // Leave the view alone if the person has already moved on to something else.
+    const follow = !page.hidden && index >= 0 && box.bottom > 0 && box.top < window.innerHeight && !(isTyping(focus) && !card.contains(focus));
+    handled.set(key, {at: Date.now(), patch});
+    data = applyHandled(data);
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+    if (!follow) return;
+    const left = cards();
+    if (left.length) left[Math.min(index, left.length - 1)].scrollIntoView({block: "start"}); else toPageTop();
   }
 
   let session = 0;  // bumped on sign-out so a load still in flight can't repaint private data
@@ -1114,7 +1179,7 @@
   function inlineError(anchor, text) {
     const box = (anchor && anchor.closest("form, article, section")) || $("main");
     box.querySelectorAll(":scope > .inlinemsg").forEach(x => x.remove());
-    const p = document.createElement("p"); p.className = "inlinemsg"; p.setAttribute("role", "alert"); p.textContent = text;
+    const p = document.createElement("p"); p.className = "inlinemsg"; p.setAttribute("role", "alert"); p.textContent = text; p.dataset.at = String(Date.now());
     box.appendChild(p);
   }
   let toastTimer = null;
@@ -1126,13 +1191,21 @@
   }
 
   // ---------- events ----------
-  const busy = async (button, fn, done) => {
+  // `finish` (optional) updates the page right after the action, before the slower reload from GitHub.
+  const busy = async (button, fn, done, finish) => {
     const form = button.closest("form, article, section");
     const buttons = form ? [...form.querySelectorAll("button")] : [button];
     const old = button.textContent; buttons.forEach(b => { b.disabled = true; }); button.textContent = lang === "tr" ? "İşleniyor…" : "Working…";
-    try { await fn(); if (done) toast(done); await load(); return true; }
-    catch (e) { buttons.forEach(b => { b.disabled = b.hasAttribute("data-conflict"); }); button.textContent = old;
+    if (form) form.dataset.busy = "";
+    try { await fn(); }
+    catch (e) { if (form) delete form.dataset.busy;
+                buttons.forEach(b => { b.disabled = b.hasAttribute("data-conflict"); }); button.textContent = old;
                 inlineError(button, `${lang === "tr" ? "İşlem başarısız" : "Action failed"}: ${String(e.message).slice(0, 400)}`); return false; }
+    if (form) { delete form.dataset.busy; form.dataset.sent = ""; }
+    if (done) toast(done);
+    if (finish && data) finish();
+    await load({quietFail: !!finish});
+    return true;
   };
 
   document.addEventListener("click", async (ev) => {
@@ -1157,7 +1230,7 @@
     if (el.matches("[data-pr-action]")) {
       const repo = el.dataset.repo, number = Number(el.dataset.number), label = `${repo.split("/")[1]} #${number}`;
       if (el.dataset.prAction === "merge") {
-        await busy(el, () => mergePr(repo, number, el.dataset.sha), `${label} ${lang === "tr" ? "birleştirildi ✓" : "merged ✓"}`);
+        await busy(el, () => mergePr(repo, number, el.dataset.sha), `${label} ${lang === "tr" ? "birleştirildi ✓" : "merged ✓"}`, () => finishCard(el));
       } else {
         // Reject: ask for the reason inside the card, not in a pop-up.
         const card = el.closest("article");
@@ -1179,13 +1252,14 @@
       const reason = card.querySelector(".rejectbox textarea").value.trim();
       if (!reason) { inlineError(el, lang === "tr" ? "Önce reddetme nedenini yaz." : "Write the reason first."); return; }
       const repo = src.dataset.repo, number = Number(src.dataset.number);
-      await busy(el, () => closePr(repo, number, reason.slice(0, 1000)), `${repo.split("/")[1]} #${number} ${lang === "tr" ? "reddedildi" : "rejected"}`);
+      await busy(el, () => closePr(repo, number, reason.slice(0, 1000)), `${repo.split("/")[1]} #${number} ${lang === "tr" ? "reddedildi" : "rejected"}`, () => finishCard(el));
       return;
     }
     if (el.matches("form[data-decision] button[data-outcome]")) {
       const form = el.closest("form"), outcome = el.dataset.outcome, note = form.note.value.trim();
       if (outcome === "answer" && !note) { inlineError(el, lang === "tr" ? "Sadece yanıtlamak için bir not yaz." : "Write a note to answer."); return; }
-            await busy(el, () => decide(Number(form.dataset.decision), outcome, note), lang === "tr" ? "Karar kaydedildi ✓" : "Decision saved ✓");
+      await busy(el, () => decide(Number(form.dataset.decision), outcome, note), lang === "tr" ? "Karar kaydedildi ✓" : "Decision saved ✓",
+        () => finishCard(el, {outcome, note: note.slice(0, 600), decided_at: stamp(), decided_by: actor()}));
       return;
     }
     if (el.matches("form[data-suggest] button[data-vote]")) {
@@ -1281,13 +1355,9 @@
   // is reading a diff or an action is in flight (same rule as the desktop panel).
   const quiet = () => {
     if (!data || document.visibilityState !== "visible") return false;
-    const a = document.activeElement;
-    if (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)) return false;
+    if (isTyping(document.activeElement)) return false;
     if (document.querySelector("main form[data-dirty]") || shots.length) return false;
-    for (const el of document.querySelectorAll("main textarea, main input")) {
-      if ((el.type === "checkbox" || el.type === "radio") ? el.checked !== el.defaultChecked
-          : (el.type !== "hidden" && el.type !== "file" && el.value !== el.defaultValue)) return false;
-    }
+    if ([...document.querySelectorAll("main textarea, main input")].some(changed)) return false;
     return !document.querySelector("main button:disabled:not([data-conflict]), main .prcard details[open], main details.logmore[open], main details.repbody[open], main details.notready[open]");
   };
   setInterval(() => { if (quiet()) load({quietFail: true, auto: true}); }, REFRESH_MS);
