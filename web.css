@@ -31,7 +31,7 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
 .rejectbox{margin-top:.6rem}.rejectbox textarea{width:100%;font-family:inherit}
 #hq-toast{position:fixed;left:50%;bottom:1.2rem;transform:translate(-50%,150%);z-index:9;padding:.7rem 1.2rem;border-radius:999px;background:#087f5b;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:transform .25s;pointer-events:none;max-width:90vw}
 #hq-toast.on{transform:translate(-50%,0)}
-.openwork .sub{color:var(--muted);margin:-.4rem 0 .8rem}.worklist{list-style:none;margin:0;padding:0}.worklist li{padding:.6rem .2rem;border-bottom:1px solid #e3f0f8}.worklist li:last-child{border-bottom:0}.worklist .wtitle{overflow-wrap:anywhere}.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}a.chip{padding:.1rem .55rem;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--navy);font-size:.72rem;font-weight:700;text-decoration:none}a.chip:hover{border-color:var(--cyan)}a.chip.on{background:#12b886;border-color:#12b886;color:#fff}
+.openwork .sub{color:var(--muted);margin:-.4rem 0 .8rem}.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}a.chip{padding:.1rem .55rem;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--navy);font-size:.72rem;font-weight:700;text-decoration:none}a.chip:hover{border-color:var(--cyan)}a.chip.on{background:#12b886;border-color:#12b886;color:#fff}
 .repcard{border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem;margin-bottom:.8rem;background:#fff}
 .repcard h3{margin:0;font-size:1rem;color:var(--navy)}.repcard h3 small{font-weight:600}
 details.repbody{margin:.7rem 0 0;border:0;background:none}
@@ -87,3 +87,16 @@ section[id],.agentdetail,.prcard{scroll-margin-top:88px}
   #tabs b{font-size:.95rem}
   section[id],.agentdetail,.prcard{scroll-margin-top:126px}
 }
+/* Open work as cards: title, short explanation, full text on demand (Cem, 2026-12-22). */
+a.av{color:#fff;text-decoration:none}a.av.on{background:#087f5b}
+.workcard .who{flex-wrap:nowrap}.workcard .who .av{flex:none}.workcard h3{overflow-wrap:anywhere}
+.workcard .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.workcard .fields>div{min-width:0}.workcard .md{padding:0}
+.md.clip{max-height:9.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 7.6em,transparent 9.6em);mask-image:linear-gradient(#000 7.6em,transparent 9.6em)}
+details.workmore{margin:.6rem 0 0;border:0;background:none}
+details.workmore>summary{display:inline-block;list-style:none;padding:.2rem 0;color:var(--blue);font:700 .85rem "Plus Jakarta Sans",sans-serif}
+details.workmore>summary::-webkit-details-marker{display:none}
+details.workmore>summary:after{content:" ▾"}details.workmore[open]>summary:after{content:" ▴"}
+.workcard:has(details.workmore[open]) .fields{display:none}
+@media(max-width:700px){.workcard .who{align-items:flex-start}}
+.md.clip>:first-child{margin-top:0}
