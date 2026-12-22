@@ -75,7 +75,7 @@
   let rateResetAt = null;
   async function gh(path, {method = "GET", body, raw = false} = {}) {
     const url = path.startsWith("https://") ? path : `${API}/${path}`;
-    const cached = method === "GET" && !raw ? etags.get(url) : null;
+    const cached = method === "GET" && !raw ? etags.get(url) : null, mine = session;
     if (rateResetAt && Date.now() < rateResetAt.getTime()) {
       if (cached) return cached.data;
       throw new GitHubError(403, "API rate limit exceeded", rateResetAt);
@@ -98,13 +98,13 @@
       let resetAt = null;
       if (limited) {
         resetAt = reset ? new Date(reset * 1000) : new Date(Date.now() + (retry > 0 ? retry * 1000 : 15 * 60000));
-        rateResetAt = resetAt;
+        if (mine === session) rateResetAt = resetAt;
         if (cached) return cached.data;  // keep showing the last known answer
       }
       throw new GitHubError(res.status, (out && out.message) || res.statusText, resetAt);
     }
     const etag = res.headers.get("etag");
-    if (etag && method === "GET" && !raw) etags.set(url, {etag, data: out});
+    if (etag && method === "GET" && !raw && mine === session) etags.set(url, {etag, data: out});
     return out;
   }
 
@@ -338,8 +338,8 @@
   let closedCache = null;
   async function closedPullsCached() {
     if (closedCache && Date.now() - closedCache.at < 30 * 60000) return closedCache.lists;
-    const lists = await Promise.all(PR_REPOS.map(closedPulls));
-    closedCache = {at: Date.now(), lists};
+    const mine = session, lists = await Promise.all(PR_REPOS.map(closedPulls));
+    if (mine === session) closedCache = {at: Date.now(), lists};
     return lists;
   }
 
@@ -1186,6 +1186,9 @@
   }
 
   function signOut(message) {
+    // Answers read with this person's key must not reach whoever signs in next in the same tab.
+    etags.clear(); patchCache.clear(); closedCache = null; handled.clear(); shots.splice(0);
+    rateResetAt = null; clearTimeout(showRateLimit.timer);
     session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); localStorage.removeItem(ROLE_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);
   }
 
@@ -1194,7 +1197,9 @@
     $("main").innerHTML = `<p class="notice">${esc(t.loading)}</p>`;
     const mine = session;
     try {
-      me = await gh("user");
+      const user = await gh("user");
+      if (mine !== session) return;
+      me = user;
       await gh(`repos/${REPORT_REPO}`);
       if (mine !== session) return;
     } catch (e) {
