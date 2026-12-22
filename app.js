@@ -75,7 +75,7 @@
   let rateResetAt = null;
   async function gh(path, {method = "GET", body, raw = false} = {}) {
     const url = path.startsWith("https://") ? path : `${API}/${path}`;
-    const cached = method === "GET" && !raw ? etags.get(url) : null;
+    const cached = method === "GET" && !raw ? etags.get(url) : null, mine = session;
     if (rateResetAt && Date.now() < rateResetAt.getTime()) {
       if (cached) return cached.data;
       throw new GitHubError(403, "API rate limit exceeded", rateResetAt);
@@ -98,13 +98,13 @@
       let resetAt = null;
       if (limited) {
         resetAt = reset ? new Date(reset * 1000) : new Date(Date.now() + (retry > 0 ? retry * 1000 : 15 * 60000));
-        rateResetAt = resetAt;
+        if (mine === session) rateResetAt = resetAt;
         if (cached) return cached.data;  // keep showing the last known answer
       }
       throw new GitHubError(res.status, (out && out.message) || res.statusText, resetAt);
     }
     const etag = res.headers.get("etag");
-    if (etag && method === "GET" && !raw) etags.set(url, {etag, data: out});
+    if (etag && method === "GET" && !raw && mine === session) etags.set(url, {etag, data: out});
     return out;
   }
 
@@ -272,11 +272,17 @@
             note: rec ? (rec[4] || "").trim().slice(0, 600) : ""};
   }
 
+  // GitHub keeps every run of a check on a commit. Only the newest run per check name counts, and a cancelled
+  // one is unfinished, not failed (Cem, 2026-12-22). Job names are unique within each of our repositories.
   function checksSummary(runs) {
-    if (!runs || !runs.length) return {state: "none", failing: []};
-    const failing = runs.filter(r => r.status === "completed" && !["success", "neutral", "skipped"].includes(r.conclusion)).map(r => r.name || "?");
-    const pending = runs.filter(r => r.status !== "completed").map(r => r.name || "?");
-    return {state: failing.length ? "failing" : pending.length ? "pending" : "passing", failing, pending};
+    const newest = new Map(), order = (r) => r.started_at || "9999";  // a queued run has no start time yet
+    for (const r of runs || []) { const old = newest.get(r.name); if (!old || order(r) >= order(old)) newest.set(r.name, r); }
+    const all = [...newest.values()], names = (list) => list.map(r => r.name || "?");
+    const unfinished = all.filter(r => r.status !== "completed"), done = all.filter(r => r.status === "completed");
+    const cancelled = done.filter(r => r.conclusion === "cancelled");
+    const failing = done.filter(r => !["success", "neutral", "skipped", "cancelled"].includes(r.conclusion));
+    return {state: !all.length ? "none" : failing.length ? "failing" : unfinished.length ? "pending" : cancelled.length ? "cancelled" : "passing",
+            failing: names(failing), pending: names(unfinished)};
   }
 
   // All open PRs of the three repos with checks, mergeability and file list in ONE GraphQL call (its own
@@ -286,7 +292,7 @@
       return `r${k}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { pullRequests(states: OPEN, first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes {
         number title body url isDraft updatedAt headRefOid mergeable additions deletions changedFiles
         files(first: ${MAX_FILES_SHOWN}) { nodes { path additions deletions } }
-        commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 50) { nodes { __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } } } }`; };
+        commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion startedAt } ... on StatusContext { context state } } } } } } } } } }`; };
     try {
       const res = await gh("graphql", {method: "POST", body: {query: `query { ${PR_REPOS.map(part).join(" ")} }`}});
       if (!res.data || res.errors) throw new Error((res.errors || []).map(e => e.message).join("; ") || "no data");
@@ -319,11 +325,10 @@
     if (pr.restChecks) return pr.restChecks;
     const c = (((pr.commits || {}).nodes || [])[0] || {}).commit || {}, roll = c.statusCheckRollup;
     if (!roll) return {state: "none", failing: []};
-    const ctx = ((roll.contexts || {}).nodes) || [];
-    const bad = ctx.filter(x => x.__typename === "CheckRun" ? (x.status === "COMPLETED" && !["SUCCESS", "NEUTRAL", "SKIPPED"].includes(x.conclusion))
-                                                          : ["FAILURE", "ERROR"].includes(x.state)).map(x => x.name || x.context || "?");
-    const state = {SUCCESS: "passing", FAILURE: "failing", ERROR: "failing", PENDING: "pending", EXPECTED: "pending"}[roll.state] || "none";
-    return {state: bad.length && state !== "pending" ? "failing" : state, failing: bad};
+    // Same shape as REST check runs, so both sources are judged by the same rule.
+    return checksSummary((((roll.contexts || {}).nodes) || []).map(x => x.__typename === "CheckRun"
+      ? {name: x.name, status: String(x.status).toLowerCase(), conclusion: String(x.conclusion || "").toLowerCase(), started_at: x.startedAt}
+      : {name: x.context, status: ["PENDING", "EXPECTED"].includes(x.state) ? "queued" : "completed", conclusion: x.state === "SUCCESS" ? "success" : "failure"}));
   }
 
   // The diff of a PR is fetched only when someone opens it (one call per PR, then kept).
@@ -338,8 +343,8 @@
   let closedCache = null;
   async function closedPullsCached() {
     if (closedCache && Date.now() - closedCache.at < 30 * 60000) return closedCache.lists;
-    const lists = await Promise.all(PR_REPOS.map(closedPulls));
-    closedCache = {at: Date.now(), lists};
+    const mine = session, lists = await Promise.all(PR_REPOS.map(closedPulls));
+    if (mine === session) closedCache = {at: Date.now(), lists};
     return lists;
   }
 
@@ -1186,6 +1191,9 @@
   }
 
   function signOut(message) {
+    // Answers read with this person's key must not reach whoever signs in next in the same tab.
+    etags.clear(); patchCache.clear(); closedCache = null; handled.clear(); shots.splice(0);
+    rateResetAt = null; clearTimeout(showRateLimit.timer);
     session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); localStorage.removeItem(ROLE_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);
   }
 
@@ -1194,7 +1202,9 @@
     $("main").innerHTML = `<p class="notice">${esc(t.loading)}</p>`;
     const mine = session;
     try {
-      me = await gh("user");
+      const user = await gh("user");
+      if (mine !== session) return;
+      me = user;
       await gh(`repos/${REPORT_REPO}`);
       if (mine !== session) return;
     } catch (e) {
@@ -1410,6 +1420,6 @@
   }, true);
 
   // exported for tests only
-  window.HQ_TEST = {workSummary, parseDecision, prSummary, excerpt, section, rollupChecks, md};
+  window.HQ_TEST = {workSummary, parseDecision, prSummary, excerpt, section, rollupChecks, checksSummary, md};
   start();
 })();
