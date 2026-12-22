@@ -100,3 +100,4 @@ details.workmore>summary:after{content:" ▾"}details.workmore[open]>summary:aft
 .workcard:has(details.workmore[open]) .fields{display:none}
 @media(max-width:700px){.workcard .who{align-items:flex-start}}
 .md.clip>:first-child{margin-top:0}
+.check-cancelled{background:#fff0d1;color:var(--warn)}
