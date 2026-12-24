@@ -1149,7 +1149,10 @@
 
   const SERVICES = window.HQ_SERVICES;  // web/services.js: the "Servisler" page
   const PAGES = window.HQ_PAGES;  // web/pages.js: pages moved from the admin panel (report, traffic, deploy)
-  const servicesContext = {gh, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => paintTabs()};
+  // People behind the report (people.js): the only call that leaves GitHub. The API checks the key with GitHub and
+  // answers only the owner; the key goes in the body so that no address or log ever holds it.
+  const people = (path, body) => fetch("https://www.hijemba.com/api/hq/people" + path, {method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, key: token})});
+  const servicesContext = {gh, people, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => paintTabs()};
 
   function render() {
     const d = data, restore = keepPieces(), ids = tabList(d).map(x => x.id), first = !tab;

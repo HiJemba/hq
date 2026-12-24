@@ -59,7 +59,7 @@
   // Which outside service (services.js) a deploy step belongs to: its logo and its account link.
   const STEP_SERVICE = {frontendVersion: "github", gitBackend: "github", gitFrontend: "github", supabase: "supabase", awsEb: "aws", frontendS3: "aws", cfInvalidate: "aws", codemagic: "codemagic", androidDeploy: "google-play", tuncderman: "aws"};
 
-  const CLOUD = window.HQ_DEPLOY, SVC = window.HQ_SERVICES, {esc, num, cash, ago, lamp, logo, loc} = SVC.kit;
+  const CLOUD = window.HQ_DEPLOY, PEOPLE = window.HQ_PEOPLE, SVC = window.HQ_SERVICES, {esc, num, cash, ago, lamp, logo, loc} = SVC.kit;
   let ctx = null, open = null, gen = 0, timer = null, pulling = false, pending = null, notice = "", sheetId = null, sheetNote = null, chartN = 0, painted = "", key = "";
   let span = "m", site = "hijemba", range = "d7", cat = null, city = null, view = "visits", shown = 5;
   const data = {}, errors = {}, roots = {}, charts = {};
@@ -85,7 +85,7 @@
   // Horizontal bars, one hue: size is the message, the name and number stand beside it.
   const bars = (rows, o = {}) => rows.length ? `<ul class="hqp-bars">${rows.map(r => `<li><span>${esc(r.label)}</span><b>${o.fmt ? o.fmt(r.v) : num(r.v, 0)}${o.share ? ` <em>%${pct(r.v, o.share)}</em>` : ""}</b>${svgBar(r.v, o.max || Math.max(...rows.map(x => x.v)), o.hue || 1)}</li>`).join("")}</ul>` : empty();
   // Steps people went through, widest first; the percentage is of the first step.
-  const funnel = (rows, hue = 1) => `<ol class="hqp-funnel">${rows.map((r, i) => `<li><strong>${num(r.v, 0)}</strong><span>${esc(r.label)}</span>${svgBar(r.v, rows[0].v, hue)}<em>${i ? `%${pct(r.v, rows[0].v)}` : ""}</em></li>`).join("")}</ol>`;
+  const funnel = (rows, hue = 1) => `<ol class="hqp-funnel">${rows.map((r, i) => { const x = `<strong>${num(r.v, 0)}</strong><span>${esc(r.label)}</span>${svgBar(r.v, rows[0].v, hue)}<em>${i ? `%${pct(r.v, rows[0].v)}` : ""}</em>`; return `<li>${r.href ? `<a href="#${r.href}">${x}</a>` : `<div>${x}</div>`}</li>`; }).join("")}</ol>`;
   function donut(parts, label, center) {
     const all = sum(parts.map(p => p.v)); if (!all) return empty();
     const C = 2 * Math.PI * 62, live = parts.filter(p => p.v); let at = 0;
@@ -140,14 +140,18 @@
       return head("report", refresh("report")) + kpis(tiles) + `<div class="hqp-two">${card(T("newusers"), spanSeg() + chart(spanLabels(d), [{label: T("pros"), hue: 1, v: ser(d, "usersPro")}, {label: T("homes"), hue: 2, v: ser(d, "usersCustomer")}]))}${d.flow ? card(T("funnel"), funnel(flowRows(f))) : ""}</div>`;
     },
     "rep-home"(d) {
+      if (sub()) return PEOPLE.view("customer", sub(), d.hidden);
+      const to = (g, n) => PEOPLE.href("customer", g, n);
       const h = d.home; if (!h) return head("tab-rep-home") + empty();
-      return head("tab-rep-home", refresh("report")) + kpis([kpi(T("total"), h.total), kpi(T("this_week"), `+${h.week}`, {sub: `${T("lastweek")} +${h.prevWeek}`}), kpi(T("today"), `+${h.today}`)]) +
-        `<div class="hqp-two">${card(T("newusers"), spanSeg() + chart(spanLabels(d), [{label: T("homes"), hue: 2, v: ser(d, "usersCustomer")}]))}${card(T("steps"), funnel([{label: T("total"), v: h.total}, {label: T("email_ok"), v: h.email}, {label: T("asking"), v: h.asking}, {label: T("hired"), v: h.hired}, {label: T("repeat"), v: h.repeat}], 2))}</div>`;
+      return head("tab-rep-home", refresh("report")) + kpis([kpi(T("total"), h.total, {href: to("all", h.total)}), kpi(T("this_week"), `+${h.week}`, {sub: `${T("lastweek")} +${h.prevWeek}`, href: to("week", h.week)}), kpi(T("today"), `+${h.today}`, {href: to("today", h.today)})]) +
+        `<div class="hqp-two">${card(T("newusers"), spanSeg() + chart(spanLabels(d), [{label: T("homes"), hue: 2, v: ser(d, "usersCustomer")}]))}${card(T("steps"), funnel([["total", h.total, "all"], ["email_ok", h.email, "email"], ["asking", h.asking, "asking"], ["hired", h.hired, "hired"], ["repeat", h.repeat, "repeat"]].map(([k, v, g]) => ({label: T(k), v, href: to(g, v)})), 2))}</div>`;
     },
     "rep-pro"(d) {
+      if (sub()) return PEOPLE.view("pro", sub(), d.hidden);
+      const to = (g, n) => PEOPLE.href("pro", g, n);
       const p = d.pro; if (!p) return head("tab-rep-pro") + empty();
-      return head("tab-rep-pro", refresh("report")) + kpis([kpi(T("total"), p.total), kpi(T("this_week"), `+${p.week}`, {sub: `${T("lastweek")} +${p.prevWeek}`}), kpi(T("available"), p.available), kpi(T("rating"), p.rating ? `★ ${num(p.rating, 1)}` : "–")]) +
-        `<div class="hqp-two">${card(T("newusers"), spanSeg() + chart(spanLabels(d), [{label: T("pros"), hue: 1, v: ser(d, "usersPro")}]))}${card(T("steps"), funnel([{label: T("total"), v: p.total}, {label: T("email_ok"), v: p.email}, {label: T("services"), v: p.services}, {label: T("verified"), v: p.verified}, {label: T("quoting"), v: p.quoting}, {label: T("didjob"), v: p.hired}]))}</div>` +
+      return head("tab-rep-pro", refresh("report")) + kpis([kpi(T("total"), p.total, {href: to("all", p.total)}), kpi(T("this_week"), `+${p.week}`, {sub: `${T("lastweek")} +${p.prevWeek}`, href: to("week", p.week)}), kpi(T("available"), p.available, {href: to("available", p.available)}), kpi(T("rating"), p.rating ? `★ ${num(p.rating, 1)}` : "–")]) +
+        `<div class="hqp-two">${card(T("newusers"), spanSeg() + chart(spanLabels(d), [{label: T("pros"), hue: 1, v: ser(d, "usersPro")}]))}${card(T("steps"), funnel([["total", p.total, "all"], ["email_ok", p.email, "email"], ["services", p.services, "services"], ["verified", p.verified, "verified"], ["quoting", p.quoting, "quoting"], ["didjob", p.hired, "done"]].map(([k, v, g]) => ({label: T(k), v, href: to(g, v)}))))}</div>` +
         card(T("docs"), bars(states(p.docs)), "hqp-gap");
     },
     "rep-subs"(d) {
@@ -296,7 +300,7 @@
     const d = data[open], sel = root.contains(document.activeElement) ? [...document.activeElement.attributes].find(a => a.name.startsWith("data-hqp-")) : null;
     root.innerHTML = (notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "") + (painted === "dep-cloud" ? CLOUD.view() + backup(d) : !d ? `<p class="notice">${esc(errors[open] || "…")}</p>` : (SVC.known() && !SVC.online() && !fromCloud(open) ? `<p class="notice">${esc(T("offline"))}</p>` : d.stale ? `<p class="notice">${esc(T("stale"))}</p>` : "") + VIEW[open][painted](d) + (open === "report" && d.hidden ? `<p class="hqp-say">${d.hidden} ${esc(T("hidden"))}</p>` : "")) + `<div class="svc-tip" hidden></div>`;
     draw();
-    if (sel) { const el = root.querySelector(`[${sel.name}="${CSS.escape(sel.value)}"]`); if (el) el.focus({preventScroll: true}); }
+    if (sel) { const el = root.querySelector(`[${sel.name}="${CSS.escape(sel.value)}"]`); if (el) { el.focus({preventScroll: true}); if (el.type === "search") el.setSelectionRange(el.value.length, el.value.length); } }
   }
   const CLOUD_BRANCH = "hq-cloud", CLOUD_FLOW = "hq-reports.yml", CLOUDY = ["report", "traffic"], CLOUD_WAIT = 900000;
   const cloudHas = {}; // per summary: true once GitHub has a copy, false when it has none (asked once per sign-in)
@@ -363,7 +367,7 @@
     if (!ctx || !e.target.closest) return;
     const hit = (a) => e.target.closest(`[${a}]`); let el;
     if (hit("data-hqp-close")) dialog().close();
-    else if ((el = hit("data-hqp-refresh"))) send("refresh", {page: el.dataset.hqpRefresh});
+    else if ((el = hit("data-hqp-refresh"))) { if (el.dataset.hqpRefresh === "report") PEOPLE.refresh(); send("refresh", {page: el.dataset.hqpRefresh}); }
     else if (hit("data-hqp-backup")) send("backup", {page: "deploy"});
     else if ((el = hit("data-hqp-span"))) { span = el.dataset.hqpSpan; paint(); }
     else if ((el = hit("data-hqp-site"))) { site = el.dataset.hqpSite; city = null; shown = 5; paint(); ctx.badge(); }
@@ -416,11 +420,11 @@
     tabs: (w) => PAGES[w].map(id => { const c = data[w] ? tabCount[id](data[w]) : "…"; return {id, label: T("tab-" + id), count: c == null ? "–" : c}; }),
     section,
     shell: (w) => `<div class="svc" id="${w}" data-hqp-root="${w}"></div>`,
-    mount(c, w) { ctx = c; CLOUD.use(c, () => { if (onCloud()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
+    mount(c, w) { ctx = c; PEOPLE.use(c, () => { if (open === "report" && sub()) paint(); }); CLOUD.use(c, () => { if (onCloud()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
     // The numbers on the top buttons need one read of each summary after sign-in.
     async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); schedule(); },
     shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (onCloud()) cloud().then(schedule); },
-    reset() { gen++; CLOUD.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
+    reset() { gen++; CLOUD.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
     _test: {S, PAGES, VIEW, backup, newest, pull, send, data, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},
   };
 })();
