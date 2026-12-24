@@ -16,6 +16,8 @@
     {id: "ios", side: "frontend", job: "Codemagic iOS", logo: "codemagic", skip: /^android\//},
     {id: "android", side: "frontend", job: "Google Play", logo: "google-play", skip: /^ios\/|^codemagic\.yaml$/},
   ];
+  // The user asked once (2026-12-24) to start from a clean page: tries that failed before this moment are not listed. GitHub keeps them.
+  const CLEAN = "2026-12-24T22:15:00Z";
   const S = {
     tr: {database: "Supabase Migration / Functions", api: "Backend Elastic Beanstalk", site: "Frontend S3 + CloudFront", ios: "Codemagic iOS Build", android: "Android Deploy", all: "Hepsini yayınla",
       ready: "Her şey yayında", waits: "adımda yayınlanmamış kod var", fails: "adımda sorun var", partly: "adım buradan henüz yayınlanmadı", runs: "Yayın sürüyor", never: "Henüz yayın yapılmadı", live: "adım yayında", nopc: "Bilgisayar gerekmez",
@@ -98,7 +100,7 @@
     const st = STEPS.map(s => ({...s, ...state(s)})), n = (k) => st.filter(x => x.s === k).length, all = st.length, C = 2 * Math.PI * 52; let at = 0;
     const arcs = [["ok", n("ok")], ["run", n("busy")], ["warn", n("warn") + n("unknown")], ["fail", n("fail")]].map(([k, v]) => { if (!v) return ""; const len = C * v / all, a = `<circle class="arc ${k}" cx="60" cy="60" r="52" stroke-dasharray="${Math.max(0, len - (v === all ? 0 : 3)).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}"/>`; at += len; return a; }).join("");
     const say = running() ? T("runs") : n("fail") ? `${n("fail")} ${T("fails")}` : n("unknown") === all ? T("never") : n("warn") ? `${n("warn")} ${T("waits")}` : n("unknown") ? `${n("unknown")} ${T("partly")}` : T("ready");
-    const log = Object.entries(runs).flatMap(([side, l]) => l.slice(0, 10).map(r => ({...r, side}))).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10);
+    const log = Object.entries(runs).flatMap(([side, l]) => l.filter(r => active(r) || r.conclusion === "success" || r.created_at > CLEAN).slice(0, 10).map(r => ({...r, side}))).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10);
     // Newest run of each repository stopped before any step: wrong PIN, expired request or failing tests.
     const halted = Object.values(runs).map(l => l[0]).filter(r => r && !active(r) && (lockOf(r) || {}).conclusion === "failure").flatMap(r => (notes.get(lockOf(r).id) || []).map(x => x.text));
     return (error ? `<p class="notice">${esc(error)}</p>` : "") + [...new Set(halted)].map(x => `<p class="hqp-state fail">${esc(T("stopped"))}: ${esc(x)}</p>`).join("") + `<div class="svc-hero"><div class="svc-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>${arcs}</svg><div><strong>${n("ok")}<small>/${all}</small></strong><span>${esc(T("live"))}</span></div></div><div class="svc-hero-main"><h2 class="hqp-say1">${esc(say)}</h2><div class="svc-pills"><span class="svc-pill">${esc(T("nopc"))}</span></div>${ctx.viewer() ? "" : `<button type="button" class="svc-go" data-hqc-step="all"${running() ? " disabled" : ""}>▶ ${esc(T("all"))}</button>`}</div></div>
@@ -163,6 +165,11 @@
     use(c, paint) { ctx = c; repaintPage = paint; },
     load: async () => { await load(); if (sheetId) sheet(); },
     count: () => missing || !runs.backend || !runs.frontend ? "…" : `${STEPS.filter(s => state(s).s === "ok").length}/${STEPS.length}`,
+    // What a step shows when its last good deploy from GitHub is newer than `at`; null when it is not.
+    after(id, at) {
+      const step = STEPS.find(s => s.id === id), r = step && lastGood(step); if (!r) return null;
+      const done = jobOf(r, step).completed_at || r.created_at; return Date.parse(done) > (Date.parse(at) || 0) ? {s: state(step).s, at: done} : null;
+    },
     reset() { gen++; const d = document.getElementById("hq-cloud"); if (d) d.remove(); runs.backend = runs.frontend = null; for (const m of [jobs, notes, fresh]) m.clear(); ctx = null; sheetId = null; note = null; sending = false; missing = false; error = ""; },
     _test: {S, STEPS, state, plan, seal, ships, load, set: (c) => { ctx = c; }},
   };

@@ -318,6 +318,19 @@
   const refresh = () => { paint(); if (openId || openDate !== null) sheet(); if (ctx) ctx.badge(); };
 
   // ---------- data and test request ----------
+  // The user asked once (2026-12-24) to close the errors that were already over and start clean. Only log errors in tests older than
+  // this moment are closed; anything still true (old keys, test mode) and every error in a later test shows as before.
+  const CLEAN = Date.parse("2026-12-24T22:15:00Z"), PAST = /5xx yanıtları$|hataları( \(ERROR\/FATAL\))?$/;
+  function clean(s) {
+    for (const it of s.items || []) {
+      if (!(Date.parse(it.at) <= CLEAN) || !it.lights.some(l => l.s === "warn" && PAST.test(l.n))) continue;
+      it.lights = it.lights.filter(l => !l.n.startsWith("Yeniden başladı: ")).map(l => l.s === "warn" && PAST.test(l.n) ? {n: l.n, s: "ok"} : l);
+      const report = it.lights.find(l => /sağlık raporu$/.test(l.n) && /^\d+ uyarı$/.test(l.t || "")), left = it.lights.filter(l => l !== report && l.s === "warn").length;
+      if (report) { report.s = left ? "warn" : "ok"; report.t = left ? `${left} uyarı` : ""; }
+      if (it.state === "warn" && !it.lights.some(l => l.s !== "ok")) it.state = "ok";
+    }
+    return s;
+  }
   async function pull() {
     if (!ctx || polling) return;
     polling = true; const g = gen;
@@ -325,7 +338,7 @@
       const res = await ctx.gh(`repos/${REPO}/contents/${FILE}?ref=${BRANCH}`);
       if (g !== gen) return;
       const next = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(res.content || "").replace(/\s/g, "")), c => c.charCodeAt(0))));
-      const was = shownState; snap = next; error = ""; shownState = `${snap.at}|${online()}|${!!running()}`;  // the computer can go quiet without a new snapshot
+      const was = shownState; snap = clean(next); error = ""; shownState = `${snap.at}|${online()}|${!!running()}`;  // the computer can go quiet without a new snapshot
       const changed = shownState !== was;
       const r = snap.run, mine = pending && r && r.id === pending.id;
       if (mine && pending.phase === "sent") pending.phase = "seen";
@@ -420,6 +433,6 @@
     kit: {esc, num, cash, ago, lamp, logo, loc},
     known: () => !!snap, online, publicKey: () => snap && snap.sms && snap.sms.jwk, link: (id) => { const it = item(id); return it ? href(it, "account") : ""; },
     poke: () => { if (!visible) pull(); },
-    _test: {set: (s) => { snap = s; }, dateList, payData, splitOf},
+    _test: {clean, set: (s) => { snap = s; }, dateList, payData, splitOf},
   };
 })();
