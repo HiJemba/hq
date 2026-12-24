@@ -264,7 +264,7 @@
 
   function refresh(w) {
     const busy = pending && pending.kind === "refresh" && pending.page === w, d = data[w];
-    return `<div class="hqp-fresh"><span>${esc(T("updated"))}: ${esc(d ? ago(d.at) : "–")}</span>${ctx.viewer() ? "" : `<button type="button" data-hqp-refresh="${w}"${pending || !SVC.online() ? " disabled" : ""}>↻ ${esc(T(busy ? "refreshing" : "refresh"))}</button>`}</div>`;
+    return `<div class="hqp-fresh"><span>${esc(T("updated"))}: ${esc(d ? ago(d.at) : "–")}</span>${ctx.viewer() ? "" : `<button type="button" data-hqp-refresh="${w}"${pending || !(SVC.online() || fromCloud(w)) ? " disabled" : ""}>↻ ${esc(T(busy ? "refreshing" : "refresh"))}</button>`}</div>`;
   }
 
   // ---------- step sheet ----------
@@ -294,20 +294,29 @@
     const root = open && roots[open]; if (!root) return;
     painted = section(open); key = painted + "/" + sub(); chartN = 0; for (const k of Object.keys(charts)) delete charts[k];
     const d = data[open], sel = root.contains(document.activeElement) ? [...document.activeElement.attributes].find(a => a.name.startsWith("data-hqp-")) : null;
-    root.innerHTML = (notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "") + (painted === "dep-cloud" ? CLOUD.view() + backup(d) : !d ? `<p class="notice">${esc(errors[open] || "…")}</p>` : (SVC.known() && !SVC.online() ? `<p class="notice">${esc(T("offline"))}</p>` : d.stale ? `<p class="notice">${esc(T("stale"))}</p>` : "") + VIEW[open][painted](d) + (open === "report" && d.hidden ? `<p class="hqp-say">${d.hidden} ${esc(T("hidden"))}</p>` : "")) + `<div class="svc-tip" hidden></div>`;
+    root.innerHTML = (notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "") + (painted === "dep-cloud" ? CLOUD.view() + backup(d) : !d ? `<p class="notice">${esc(errors[open] || "…")}</p>` : (SVC.known() && !SVC.online() && !fromCloud(open) ? `<p class="notice">${esc(T("offline"))}</p>` : d.stale ? `<p class="notice">${esc(T("stale"))}</p>` : "") + VIEW[open][painted](d) + (open === "report" && d.hidden ? `<p class="hqp-say">${d.hidden} ${esc(T("hidden"))}</p>` : "")) + `<div class="svc-tip" hidden></div>`;
     draw();
     if (sel) { const el = root.querySelector(`[${sel.name}="${CSS.escape(sel.value)}"]`); if (el) el.focus({preventScroll: true}); }
   }
+  const CLOUD_BRANCH = "hq-cloud", CLOUD_FLOW = "hq-reports.yml", CLOUDY = ["report", "traffic"], CLOUD_WAIT = 900000;
+  const cloudHas = {}; // per summary: true once GitHub has a copy, false when it has none (asked once per sign-in)
   const repaint = () => { paint(); if (sheetId) sheet(); if (ctx) ctx.badge(); };
+  // The computer and GitHub Actions (pc/cloud/reports.js) build the same summary; the newer one is shown. Answers to
+  // requests sent to the computer come only from its own copy.
+  const newest = (pc, cl) => !cl ? pc : !pc || Date.parse(cl.at) > Date.parse(pc.at) ? {...cl, last: pc && pc.last} : pc;
+  const fromCloud = (w) => cloudHas[w] === true; // GitHub can refresh it, whichever copy is shown now
   async function pull(w) {
     if (!ctx || pulling || !w) return;
     pulling = true; const g = gen;
     try {
-      const res = await ctx.gh(`repos/${REPO}/contents/${w}.json?ref=${BRANCH}`); if (g !== gen) return;
-      const next = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(res.content || "").replace(/\s/g, "")), c => c.charCodeAt(0)))), was = JSON.stringify(data[w]);
+      const read = async (branch) => { const res = await ctx.gh(`repos/${REPO}/contents/${w}.json?ref=${branch}`); return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(res.content || "").replace(/\s/g, "")), c => c.charCodeAt(0)))); };
+      const [pc, cl] = await Promise.all([read(BRANCH).catch(e => { if (e.status !== 404 || !CLOUDY.includes(w)) throw e; return null; }), CLOUDY.includes(w) && cloudHas[w] !== false ? read(CLOUD_BRANCH).catch(e => { if (e.status === 404 && g === gen) cloudHas[w] = false; return null; }) : null]);
+      if (g !== gen) return; if (cl) cloudHas[w] = true; if (!pc && !cl) throw Object.assign(new Error("404"), {status: 404});
+      const next = newest(pc, cl), was = JSON.stringify(data[w]);
       data[w] = next; errors[w] = "";
       const l = next.last;
-      if (pending && pending.page === w && l && l.id === pending.id) {
+      if (pending && pending.page === w && pending.cloud && next.by === "cloud" && Date.parse(next.at) > pending.at) { pending = null; ctx.toast(T("refreshed")); repaint(); }
+      else if (pending && pending.page === w && l && l.id === pending.id) {
         const p = pending; pending = null;
         if (p.kind === "deploy") { const done = T(p.task === "frontendVersion" ? "ver_done" : "started"); sheetNote = l.ok ? {ok: true, text: done} : {ok: false, text: T("e_" + l.code)}; if (l.ok) ctx.toast(`${T(p.task)}: ${done}`); }
         else if (p.kind === "backup") { if (l.ok) ctx.toast(T("bk_done")); else notice = T("e_" + l.code); }
@@ -318,7 +327,7 @@
       if (g !== gen) return;
       if (!data[w]) { errors[w] = e.status === 404 ? T("nodata") : String(e.message || e); paint(); }
     } finally { pulling = false; }
-    if (pending && Date.now() - pending.at > WAIT_MS[pending.kind]) { const p = pending; pending = null; if (p.kind === "deploy" && sheetId) sheetNote = {ok: false, text: T("nopick")}; else notice = T("nopick"); repaint(); }
+    if (pending && Date.now() - pending.at > (pending.cloud ? CLOUD_WAIT : WAIT_MS[pending.kind])) { const p = pending; pending = null; if (p.kind === "deploy" && sheetId) sheetNote = {ok: false, text: T("nopick")}; else notice = T(p.cloud ? "notfresh" : "nopick"); repaint(); }
   }
   const working = () => !!(data.deploy && data.deploy.steps.some(s => s.state === "busy"));
   const onCloud = () => open === "deploy" && section("deploy") === "dep-cloud";
@@ -331,8 +340,10 @@
     if (pending) return;
     const g = gen, c = ctx, by = c.actor(), id = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join(""), page = kind === "deploy" ? "deploy" : extra.page;
     const alive = () => { if (g !== gen) throw new Error("signed out"); };
-    notice = ""; pending = {id, kind, page, task: extra.task, at: Date.now()}; repaint(); schedule();
+    const cloud = kind === "refresh" && !SVC.online() && fromCloud(page); // computer off: GitHub Actions does it
+    notice = ""; pending = {id, kind, page, task: extra.task, at: Date.now(), cloud}; repaint(); schedule();
     try {
+      if (cloud) { await c.gh(`repos/${REPO}/actions/workflows/${CLOUD_FLOW}/dispatches`, {method: "POST", body: {ref: "main", inputs: {what: page}}}); return; }
       let to;
       if (extra.pin) {
         const key = await crypto.subtle.importKey("jwk", SVC.publicKey(), {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
@@ -409,7 +420,7 @@
     // The numbers on the top buttons need one read of each summary after sign-in.
     async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); schedule(); },
     shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (onCloud()) cloud().then(schedule); },
-    reset() { gen++; CLOUD.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
-    _test: {S, PAGES, VIEW, backup, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},
+    reset() { gen++; CLOUD.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
+    _test: {S, PAGES, VIEW, backup, newest, pull, send, data, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},
   };
 })();
