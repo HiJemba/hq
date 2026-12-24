@@ -12,12 +12,12 @@
   const PAGES = {
     report: ["report", "rep-home", "rep-pro", "rep-subs", "rep-revenue", "rep-cats", "rep-flow"],
     traffic: ["traffic", "trf-pages", "trf-places", "trf-tech", "trf-health"],
-    deploy: ["dep-cloud", "dep-pc", "dep-history"], // #deploy opens the first one
+    deploy: ["dep-cloud", "dep-test", "dep-pc", "dep-history"], // #deploy opens the first one
   };
   const S = {
     tr: {report: "Ticari Rapor", traffic: "Site Trafiği", deploy: "Deploy",
       "tab-report": "Özet", "tab-rep-home": "Homeowner", "tab-rep-pro": "Pro'lar", "tab-rep-subs": "Aboneler", "tab-rep-revenue": "Ciro", "tab-rep-cats": "Kategoriler", "tab-rep-flow": "Talep, teklif, iş",
-      "tab-traffic": "Ziyaretçi", "tab-trf-pages": "Sayfalar", "tab-trf-places": "Ülkeler", "tab-trf-tech": "Cihazlar", "tab-trf-health": "Hız ve hata", "tab-dep-cloud": "GitHub'dan yayın", "tab-dep-pc": "Bilgisayardan yayın", "tab-dep-history": "Bilgisayar geçmişi",
+      "tab-traffic": "Ziyaretçi", "tab-trf-pages": "Sayfalar", "tab-trf-places": "Ülkeler", "tab-trf-tech": "Cihazlar", "tab-trf-health": "Hız ve hata", "tab-dep-cloud": "GitHub'dan yayın", "tab-dep-test": "Deneme alanı", "tab-dep-pc": "Bilgisayardan yayın", "tab-dep-history": "Bilgisayar geçmişi",
       refresh: "Yenile", refreshing: "Yenileniyor…", updated: "Güncellendi", nodata: "Bilgisayardaki ajan bu sayfayı henüz göndermedi. Birkaç dakika sonra gelir.", offline: "Bilgisayar kapalı; son bilinen durum gösteriliyor.", nopick: "Bilgisayar cevap vermedi. Admin paneli açık mı?", failed: "İstek gönderilemedi", refreshed: "Güncel ✓", notfresh: "Yenilenemedi, eski rakamlar duruyor.", stale: "Son yenileme başarısız oldu; bu rakamlar eski olabilir.",
       week: "7 gün", year: "12 ay", this_week: "bu hafta", today: "bugün", total: "Toplam", none: "Henüz yok", hidden: "test ve kurucu hesabı sayılmıyor", testmoney: "Stripe test modunda: buradaki tutarlar gerçek para değil.",
       homes: "Homeowner", pros: "Pro", newusers: "Yeni kayıtlar", active: "Aktif hesap", email_ok: "E-postası onaylı", phone_ok: "Telefonu onaylı", asking: "Talep açan", repeat: "Birden çok talep açan", hired: "Pro tutan", lastweek: "geçen hafta",
@@ -37,7 +37,7 @@
       st_open: "Açık", st_quoted: "Teklif aldı", st_booked: "İşe dönüştü", st_cancelled: "İptal", st_completed: "Tamamlandı", st_confirmed: "Onaylı", st_in_progress: "Sürüyor", st_pending: "Bekliyor", st_expired: "Süresi doldu", st_approved: "Onaylı", st_rejected: "Reddedildi", st_disputed: "Anlaşmazlık", st_closed: "Kapandı", st_draft: "Taslak"},
     en: {report: "Business Report", traffic: "Site Traffic", deploy: "Deploy",
       "tab-report": "Summary", "tab-rep-home": "Homeowners", "tab-rep-pro": "Pros", "tab-rep-subs": "Subscribers", "tab-rep-revenue": "Revenue", "tab-rep-cats": "Categories", "tab-rep-flow": "Jobs and quotes",
-      "tab-traffic": "Visitors", "tab-trf-pages": "Pages", "tab-trf-places": "Countries", "tab-trf-tech": "Devices", "tab-trf-health": "Speed, errors", "tab-dep-cloud": "From GitHub", "tab-dep-pc": "From the computer", "tab-dep-history": "Computer history",
+      "tab-traffic": "Visitors", "tab-trf-pages": "Pages", "tab-trf-places": "Countries", "tab-trf-tech": "Devices", "tab-trf-health": "Speed, errors", "tab-dep-cloud": "From GitHub", "tab-dep-test": "Test area", "tab-dep-pc": "From the computer", "tab-dep-history": "Computer history",
       refresh: "Refresh", refreshing: "Refreshing…", updated: "Updated", nodata: "The agent on the computer has not sent this page yet. It comes in a few minutes.", offline: "The computer is off; this is the last known state.", nopick: "The computer did not answer. Is the admin panel running?", failed: "Could not send the request", refreshed: "Up to date ✓", notfresh: "Could not refresh; these are the older numbers.", stale: "The last refresh failed; these numbers may be old.",
       week: "7 days", year: "12 months", this_week: "this week", today: "today", total: "Total", none: "None yet", hidden: "test and founder accounts left out", testmoney: "Stripe is in test mode: these amounts are not real money.",
       homes: "Homeowner", pros: "Pro", newusers: "New sign-ups", active: "Active account", email_ok: "Email confirmed", phone_ok: "Phone confirmed", asking: "Posted a job", repeat: "Posted more than one", hired: "Hired a pro", lastweek: "last week",
@@ -59,7 +59,7 @@
   // Which outside service (services.js) a deploy step belongs to: its logo and its account link.
   const STEP_SERVICE = {frontendVersion: "github", gitBackend: "github", gitFrontend: "github", supabase: "supabase", awsEb: "aws", frontendS3: "aws", cfInvalidate: "aws", codemagic: "codemagic", androidDeploy: "google-play", tuncderman: "aws"};
 
-  const CLOUD = window.HQ_DEPLOY, PEOPLE = window.HQ_PEOPLE, SVC = window.HQ_SERVICES, {esc, num, cash, ago, lamp, logo, loc} = SVC.kit;
+  const CLOUD = window.HQ_DEPLOY, TRY = window.HQ_TEST, PEOPLE = window.HQ_PEOPLE, SVC = window.HQ_SERVICES, {esc, num, cash, ago, lamp, logo, loc} = SVC.kit;
   let ctx = null, open = null, gen = 0, timer = null, pulling = false, pending = null, notice = "", sheetId = null, sheetNote = null, chartN = 0, painted = "", key = "";
   let span = "m", site = "hijemba", range = "d7", cat = null, city = null, view = "visits", shown = 5;
   const data = {}, errors = {}, roots = {}, charts = {};
@@ -253,6 +253,7 @@
         <ol class="hqp-steps">${d.steps.map((s, i) => { const st = stepState(s); return `<li><button type="button" class="${st}" data-hqp-step="${s.id}"><span class="no">${d.steps[0].id === "frontendVersion" ? i : i + 1}</span>${logo(STEP_SERVICE[s.id], 28)}<span class="tx"><strong>${esc(T(s.id))}</strong><small>${esc(stepText(s))}</small>${s.id === "frontendVersion" && s.tag ? `<code>${esc(s.tag)}</code>` : ""}</span><em>${liveAt(s) ? esc(ago(liveAt(s))) : ""}</em>${lamp(st)}</button></li>`; }).join("")}</ol>`;
     },
     "dep-cloud": () => CLOUD.view(), // read straight from GitHub (deploy.js), not from the computer
+    "dep-test": () => TRY.view(), // testarea.js, also straight from GitHub
     "dep-history"(d) {
       return head("tab-dep-history", refresh("deploy")) + card(T("by_day"), chart((d.days || []).map(x => ({short: dayLabel(x.k, {day: "numeric", month: "short"}), long: dayLabel(x.k, {day: "numeric", month: "long"})})), [{label: T("good"), hue: "ok", v: d.days.map(x => x.ok)}, {label: T("bad"), hue: "bad", v: d.days.map(x => x.bad)}], {stack: true})) +
         card(T("last_runs"), d.log.length ? `<ul class="hqp-log">${d.log.map(x => `<li>${lamp(x.r === "success" ? "ok" : x.r === "skipped" ? "unknown" : "fail")}${logo(STEP_SERVICE[x.id], 22)}<strong>${esc(T(x.id))}</strong><span>${esc(new Date(x.at).toLocaleString(loc(), {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}))}</span></li>`).join("")}</ul>` : empty(), "hqp-gap");
@@ -298,7 +299,7 @@
     const root = open && roots[open]; if (!root) return;
     painted = section(open); key = painted + "/" + sub(); chartN = 0; for (const k of Object.keys(charts)) delete charts[k];
     const d = data[open], sel = root.contains(document.activeElement) ? [...document.activeElement.attributes].find(a => a.name.startsWith("data-hqp-")) : null;
-    root.innerHTML = (notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "") + (painted === "dep-cloud" ? CLOUD.view() + backup(d) : !d ? `<p class="notice">${esc(errors[open] || "…")}</p>` : (SVC.known() && !SVC.online() && !fromCloud(open) ? `<p class="notice">${esc(T("offline"))}</p>` : d.stale ? `<p class="notice">${esc(T("stale"))}</p>` : "") + VIEW[open][painted](d) + (open === "report" && d.hidden ? `<p class="hqp-say">${d.hidden} ${esc(T("hidden"))}</p>` : "")) + `<div class="svc-tip" hidden></div>`;
+    root.innerHTML = (notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "") + (painted === "dep-cloud" ? CLOUD.view() + backup(d) : painted === "dep-test" ? TRY.view() : !d ? `<p class="notice">${esc(errors[open] || "…")}</p>` : (SVC.known() && !SVC.online() && !fromCloud(open) ? `<p class="notice">${esc(T("offline"))}</p>` : d.stale ? `<p class="notice">${esc(T("stale"))}</p>` : "") + VIEW[open][painted](d) + (open === "report" && d.hidden ? `<p class="hqp-say">${d.hidden} ${esc(T("hidden"))}</p>` : "")) + `<div class="svc-tip" hidden></div>`;
     draw();
     if (sel) { const el = root.querySelector(`[${sel.name}="${CSS.escape(sel.value)}"]`); if (el) { el.focus({preventScroll: true}); if (el.type === "search") el.setSelectionRange(el.value.length, el.value.length); } }
   }
@@ -336,9 +337,12 @@
   const working = () => !!(data.deploy && data.deploy.steps.some(s => s.state === "busy"));
   const onCloud = () => open === "deploy" && section("deploy") === "dep-cloud";
   const cloud = async () => { await CLOUD.load(); if (onCloud()) paint(); if (ctx) ctx.badge(); };
+  const onTest = () => open === "deploy" && section("deploy") === "dep-test";
+  const picking = () => document.activeElement && document.activeElement.matches("[data-hqt-ref]"); // a repaint would close the open list
+  const tryout = async () => { await TRY.load(); if (onTest() && !picking()) paint(); if (ctx) ctx.badge(); };
   function schedule() {
     clearTimeout(timer); if (!ctx) return;
-    timer = setTimeout(async () => { if (document.visibilityState === "visible") { if (pending) await pull(pending.page); else if (open) { await pull(open); if (onCloud()) await cloud(); SVC.poke(); } } schedule(); }, pending ? 3000 : onCloud() && CLOUD.running() ? 10000 : open === "deploy" && working() ? 10000 : 60000);
+    timer = setTimeout(async () => { if (document.visibilityState === "visible") { if (pending) await pull(pending.page); else if (open) { await pull(open); if (onCloud()) await cloud(); if (onTest()) await tryout(); SVC.poke(); } } schedule(); }, pending ? 3000 : (onCloud() && CLOUD.running()) || (onTest() && TRY.running()) ? 10000 : open === "deploy" && working() ? 10000 : 60000);
   }
   async function send(kind, extra) {
     if (pending) return;
@@ -409,7 +413,7 @@
   const tabCount = {
     "rep-home": d => d.home && d.home.total, "rep-pro": d => d.pro && d.pro.total, "rep-subs": d => d.subs && paidSubs(d), "rep-revenue": d => C$(Math.round(revYear(d))), "rep-cats": d => d.cats && d.cats.filter(c => c.pros).length, "rep-flow": d => d.flow && d.flow.jobs, report: () => "▦",
     traffic: d => trf(d, r => num(r.uniqueVisitors, 0)), "trf-pages": d => trf(d, r => r.pages.length), "trf-places": d => { const v = (d.sites[site] || {}).visits; return v ? new Set(inRange(v, d).map(x => x.c)).size : trf(d, r => r.countries.length); }, "trf-tech": d => trf(d, r => `%${pct((r.devices.find(x => x[0] === "mobile") || [0, 0])[1], sum(r.devices.map(x => x[1])))}`), "trf-health": d => trf(d, r => r.lcpP75ms == null ? "–" : `${num(r.lcpP75ms / 1000, 1)}${T("sec")}`),
-    "dep-pc": d => `${d.steps.filter(s => s.state === "ok").length}/${d.steps.length}`, "dep-cloud": () => CLOUD.count(), "dep-history": d => d.log.length,
+    "dep-pc": d => `${d.steps.filter(s => s.state === "ok").length}/${d.steps.length}`, "dep-cloud": () => CLOUD.count(), "dep-test": () => TRY.count(), "dep-history": d => d.log.length,
   };
   const trf = (d, fn) => { const s = d.sites[site]; return s && s.ranges ? fn(s.ranges[range]) : "–"; };
 
@@ -417,14 +421,14 @@
     ids: Object.keys(PAGES), worldOf,
     title: (w) => T(w),
     badge: (w) => data[w] || w === "deploy" ? badges[w](data[w]) : {count: "…"},
-    tabs: (w) => PAGES[w].map(id => { const c = data[w] || id === "dep-cloud" ? tabCount[id](data[w]) : "…"; return {id, label: T("tab-" + id), count: c == null ? "–" : c}; }),
+    tabs: (w) => PAGES[w].map(id => { const c = data[w] || ["dep-cloud", "dep-test"].includes(id) ? tabCount[id](data[w]) : "…"; return {id, label: T("tab-" + id), count: c == null ? "–" : c}; }),
     section,
     shell: (w) => `<div class="svc" id="${w}" data-hqp-root="${w}"></div>`,
-    mount(c, w) { ctx = c; PEOPLE.use(c, () => { if (open === "report" && sub()) paint(); }); CLOUD.use(c, () => { if (onCloud()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
+    mount(c, w) { ctx = c; PEOPLE.use(c, () => { if (open === "report" && sub()) paint(); }); CLOUD.use(c, () => { if (onCloud()) paint(); }); TRY.use(c, () => { if (onTest()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
     // The numbers on the top buttons need one read of each summary after sign-in.
-    async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); if (ctx) await cloud(); schedule(); },
-    shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (onCloud()) cloud().then(schedule); },
-    reset() { gen++; CLOUD.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
+    async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); if (ctx) await cloud(); if (ctx) await tryout(); schedule(); },
+    shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (onCloud()) cloud().then(schedule); if (onTest()) tryout().then(schedule); },
+    reset() { gen++; CLOUD.reset(); TRY.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
     _test: {S, PAGES, VIEW, backup, newest, pull, send, data, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},
   };
 })();
