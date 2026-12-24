@@ -244,7 +244,8 @@
   // With the computer off its last file can still say "running": nobody knows how that step ended, so it is not shown as running.
   // A step deployed from GitHub after the computer's own last deploy: the computer does not know about it, GitHub's state is the right one.
   const TWIN = {frontendVersion: "site", supabase: "database", awsEb: "api", frontendS3: "site", cfInvalidate: "site", codemagic: "ios", androidDeploy: "android"};
-  const byCloud = (s) => s.state === "ok" || (s.state === "busy" && !pcOff()) ? null : CLOUD.after(TWIN[s.id], [s.db, s.fn, s.at].filter(Boolean).sort().pop());
+  const LOCAL = ["mig_local", "mig_remote", "fn_changed", "not_pushed"]; // about files on the computer: a deploy from GitHub does not settle these
+  const byCloud = (s) => s.state === "ok" || LOCAL.includes(s.code) || (s.state === "busy" && !pcOff()) ? null : CLOUD.after(TWIN[s.id], [s.db, s.fn, s.at].filter(Boolean).sort().pop());
   const stepState = (s) => { if (flying(s.id)) return "busy"; const c = byCloud(s); return c ? c.s : s.state === "busy" && pcOff() ? "unknown" : s.state; };
   // Supabase has two dates, database change and functions: the newer one is its last deploy.
   const liveAt = (s) => { const c = byCloud(s); return c ? c.at : [s.db, s.fn].filter(Boolean).sort().pop() || s.at; };
@@ -314,6 +315,13 @@
   // The computer and GitHub Actions (pc/cloud/reports.js) build the same summary; the newer one is shown. Answers to
   // requests sent to the computer come only from its own copy.
   const newest = (pc, cl) => !cl ? pc : !pc || Date.parse(cl.at) > Date.parse(pc.at) ? {...cl, last: pc && pc.last} : pc;
+  // GitHub's own clock can skip a run. An old report that is being looked at with the computer off is rebuilt without a tap.
+  const OLD_MS = {report: 65 * 60000, traffic: 6.5 * 3600000}, asked = {};
+  function freshen(w) {
+    if (!OLD_MS[w] || w !== open || pending || ctx.viewer() || !SVC.known() || SVC.online() || !fromCloud(w) || !data[w]) return;
+    if (Date.now() - Date.parse(data[w].at) < OLD_MS[w] || Date.now() - (asked[w] || 0) < 20 * 60000) return;
+    asked[w] = Date.now(); send("refresh", {page: w});
+  }
   const fromCloud = (w) => cloudHas[w] === true; // GitHub can refresh it, whichever copy is shown now
   async function pull(w) {
     if (!ctx || pulling || !w) return;
@@ -337,17 +345,19 @@
       if (g !== gen) return;
       if (!data[w]) { errors[w] = e.status === 404 ? T("nodata") : String(e.message || e); paint(); }
     } finally { pulling = false; }
+    freshen(w);
     if (pending && Date.now() - pending.at > (pending.cloud ? CLOUD_WAIT : WAIT_MS[pending.kind])) { const p = pending; pending = null; if (p.kind === "deploy" && sheetId) sheetNote = {ok: false, text: T("nopick")}; else notice = T(p.cloud ? "notfresh" : "nopick"); repaint(); }
   }
   const working = () => !!(data.deploy && !pcOff() && data.deploy.steps.some(s => s.state === "busy"));
   const onCloud = () => open === "deploy" && section("deploy") === "dep-cloud";
-  const cloud = async () => { await CLOUD.load(); if (open === "deploy" && ["dep-cloud", "dep-pc"].includes(section("deploy"))) paint(); if (ctx) ctx.badge(); };
+  const usesCloud = () => onCloud() || (open === "deploy" && section("deploy") === "dep-pc"); // the computer's tab compares with GitHub too
+  const cloud = async () => { await CLOUD.load(); if (usesCloud()) paint(); if (ctx) ctx.badge(); };
   const onTest = () => open === "deploy" && section("deploy") === "dep-test";
   const picking = () => document.activeElement && document.activeElement.matches("[data-hqt-ref]"); // a repaint would close the open list
   const tryout = async () => { await TRY.load(); if (onTest() && !picking()) paint(); if (ctx) ctx.badge(); };
   function schedule() {
     clearTimeout(timer); if (!ctx) return;
-    timer = setTimeout(async () => { if (document.visibilityState === "visible") { if (pending) await pull(pending.page); else if (open) { await pull(open); if (onCloud()) await cloud(); if (onTest()) await tryout(); SVC.poke(); } } schedule(); }, pending ? 3000 : (onCloud() && CLOUD.running()) || (onTest() && TRY.running()) ? 10000 : open === "deploy" && working() ? 10000 : 60000);
+    timer = setTimeout(async () => { if (document.visibilityState === "visible") { if (pending) await pull(pending.page); else if (open) { await pull(open); if (usesCloud()) await cloud(); if (onTest()) await tryout(); SVC.poke(); } } schedule(); }, pending ? 3000 : (onCloud() && CLOUD.running()) || (onTest() && TRY.running()) ? 10000 : open === "deploy" && working() ? 10000 : 60000);
   }
   async function send(kind, extra) {
     if (pending) return;
@@ -432,8 +442,8 @@
     mount(c, w) { ctx = c; PEOPLE.use(c, () => { if (open === "report" && sub()) paint(); }); CLOUD.use(c, () => { if (onCloud()) paint(); }); TRY.use(c, () => { if (onTest()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
     // The numbers on the top buttons need one read of each summary after sign-in.
     async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); if (ctx) await cloud(); if (ctx) await tryout(); schedule(); },
-    shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (onCloud()) cloud().then(schedule); if (onTest()) tryout().then(schedule); },
-    reset() { gen++; CLOUD.reset(); TRY.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
+    shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (usesCloud()) cloud().then(schedule); if (onTest()) tryout().then(schedule); },
+    reset() { gen++; CLOUD.reset(); TRY.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas, asked]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
     _test: {S, PAGES, VIEW, backup, newest, pull, send, data, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},
   };
 })();
