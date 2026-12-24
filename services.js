@@ -416,6 +416,10 @@
     tabs, section,
     reset() { gen++; clearTimeout(timer); timer = null; const d = document.getElementById("svc-sheet"); if (d) d.remove(); ctx = null; root = null; snap = null; shownState = ""; pending = null; month = null; openId = null; openDate = null; notice = ""; visible = false; },
     badge() { if (!snap) return {count: "…"}; const n = (s) => snap.items.filter(i => i.state === s).length, bad = n("fail"); return {count: bad || `${n("ok")}/${snap.items.length}`, alarm: bad > 0, live: !!running()}; },
+    // Shared with pages.js (pages moved from the admin panel): same look, same numbers, same agent.
+    kit: {esc, num, cash, ago, lamp, logo, loc},
+    known: () => !!snap, online, publicKey: () => snap && snap.sms && snap.sms.jwk, link: (id) => { const it = item(id); return it ? href(it, "account") : ""; },
+    poke: () => { if (!visible) pull(); },
     _test: {set: (s) => { snap = s; }, dateList, payData, splitOf},
   };
 })();

@@ -824,6 +824,7 @@
       {id: "decisions", label: t.tab_decisions, count: pendingDecisions(d).length, todo: true},
       {id: "review", label: t.tab_review, count: readyPrs(d).length, todo: true},
       {id: "services", label: t.tab_services, ...SERVICES.badge()},
+      ...PAGES.ids.map(id => ({id, label: PAGES.title(id), count: ""})),
       {id: "team", label: t.team, count: `${running}/${ROSTER.length}`, live: running > 0, hint: `${running} ${t.nav_running}`},
       {id: "open-work", label: t.open_work, count: new Set(d.tasks.map(x => x.number)).size},
       {id: "new-order", label: t.new_order, count: "+"},
@@ -837,11 +838,12 @@
   // the admin panel becomes one more entry: {id, label, href, open, pages, on, ...its number}.
   let hqTab = "decisions";  // the HQ page to come back to
   function worlds(d) {
-    const outside = tab === "services";
-    if (!outside && tab) hqTab = tab;
+    const outside = tab === "services", moved = PAGES.worldOf(tab);
+    if (!outside && !moved && tab) hqTab = tab;
     return [
       {id: "outside", label: t.tab_services, href: "services", open: outside, pages: SERVICES.tabs, on: SERVICES.section, columns: "five", ...SERVICES.badge()},
-      {id: "hq", label: t.tab_hq, href: hqTab, open: !outside, pages: () => tabList(d).filter(x => x.id !== "services"), on: () => tab, count: pendingDecisions(d).length + readyPrs(d).length, todo: true},
+      ...PAGES.ids.map(id => ({id, label: PAGES.title(id), href: id, open: moved === id, pages: () => PAGES.tabs(id), on: () => PAGES.section(id), columns: ["", "", "two", "", "", "five"][PAGES.tabs(id).length], ...PAGES.badge(id)})),
+      {id: "hq", label: t.tab_hq, href: hqTab, open: !outside && !moved, pages: () => tabList(d).filter(x => x.id !== "services" && !PAGES.ids.includes(x.id)), on: () => tab, count: pendingDecisions(d).length + readyPrs(d).length, todo: true},
     ];
   }
 
@@ -1084,11 +1086,11 @@
   }
 
   let tab = null;  // id of the open tab
-  const tabOf = (id) => id.startsWith("agent-") ? "team" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : id;
+  const tabOf = (id) => id.startsWith("agent-") ? "team" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : PAGES.worldOf(id) || id;
   const hashId = () => location.hash.slice(1);
 
   function pages(d) {
-    return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), services: SERVICES.shell(), "open-work": openWorkPanel(d),
+    return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), services: SERVICES.shell(), ...Object.fromEntries(PAGES.ids.map(id => [id, PAGES.shell(id)])), "open-work": openWorkPanel(d),
             "new-order": newOrderPanel(), reports: reportsPanel(d), workforce: workforcePanel(d), ...(viewer() ? {} : {recipients: recipientsPanel(d)})};
   }
 
@@ -1098,6 +1100,7 @@
     document.querySelectorAll("main .agentdetail").forEach(x => x.classList.toggle("open", x.id === hashId()));
     paintTabs();
     SERVICES.shown(tab === "services");
+    PAGES.shown(tab);
   }
 
   // Top of a page = just under the tab bar, without jumping back up to the logo.
@@ -1107,7 +1110,7 @@
     if (!data || !id || !tabList(data).some(x => x.id === tabOf(id))) return;
     tab = tabOf(id);
     showTab();
-    if (id === tab || tab === "services") toPageTop(); else { const el = document.getElementById(id); if (el) el.scrollIntoView({block: "start"}); }
+    if (id === tab || tab === "services" || PAGES.worldOf(id)) toPageTop(); else { const el = document.getElementById(id); if (el) el.scrollIntoView({block: "start"}); }
   }
   window.addEventListener("hashchange", () => go(hashId()));
   document.addEventListener("click", e => {
@@ -1145,6 +1148,7 @@
   }
 
   const SERVICES = window.HQ_SERVICES;  // web/services.js: the "Servisler" page
+  const PAGES = window.HQ_PAGES;  // web/pages.js: pages moved from the admin panel (report, traffic, deploy)
   const servicesContext = {gh, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => paintTabs()};
 
   function render() {
@@ -1159,6 +1163,7 @@
     restore();
     paintUsage(d);
     SERVICES.mount(servicesContext, tab === "services");
+    PAGES.mount(servicesContext, tab);
     showTab();
     if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) el.scrollIntoView({block: "start"}); }
   }
@@ -1214,7 +1219,7 @@
 
   function signOut(message) {
     // Answers read with this person's key must not reach whoever signs in next in the same tab.
-    SERVICES.reset();
+    SERVICES.reset(); PAGES.reset();
     etags.clear(); patchCache.clear(); closedCache = null; handled.clear(); shots.splice(0);
     rateResetAt = null; clearTimeout(showRateLimit.timer);
     session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); localStorage.removeItem(ROLE_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);

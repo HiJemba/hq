@@ -87,8 +87,8 @@ header{position:static;padding-top:.55rem;padding-bottom:.55rem}
 .agentdetail.open{display:block}
 section[id],.agentdetail,.prcard{scroll-margin-top:140px}
 @media(max-width:900px){
-  #tabs{padding:.4rem .5rem}#tabs .modes{gap:.3rem;margin-bottom:.35rem}#tabs .modes a{height:42px;font-size:.9rem}
-  #tabs .pagetabs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}#tabs .pagetabs.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #tabs{padding:.4rem .5rem}#tabs .modes{gap:.3rem;margin-bottom:.35rem}#tabs .modes{grid-template-columns:repeat(5,minmax(0,1fr))}#tabs .modes a{flex-direction:column;justify-content:space-between;gap:0;height:54px;padding:.3rem .1rem .2rem;font-size:.7rem}
+  #tabs .pagetabs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}#tabs .pagetabs.five{grid-template-columns:repeat(5,minmax(0,1fr))}#tabs .pagetabs.two{grid-template-columns:repeat(2,minmax(0,1fr))}
   #tabs a{height:50px;padding:.3rem .15rem .2rem;border-radius:10px;font-size:.66rem}
   #tabs b{font-size:.95rem}
   section[id],.agentdetail,.prcard{scroll-margin-top:172px}
