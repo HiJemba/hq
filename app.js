@@ -823,6 +823,7 @@
     return [
       {id: "decisions", label: t.tab_decisions, count: pendingDecisions(d).length, todo: true},
       {id: "review", label: t.tab_review, count: readyPrs(d).length, todo: true},
+      {id: "services", label: t.tab_services, ...SERVICES.badge()},
       {id: "team", label: t.team, count: `${running}/${ROSTER.length}`, live: running > 0, hint: `${running} ${t.nav_running}`},
       {id: "open-work", label: t.open_work, count: new Set(d.tasks.map(x => x.number)).size},
       {id: "new-order", label: t.new_order, count: "+"},
@@ -1071,7 +1072,7 @@
   const hashId = () => location.hash.slice(1);
 
   function pages(d) {
-    return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), "open-work": openWorkPanel(d),
+    return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), services: SERVICES.shell(), "open-work": openWorkPanel(d),
             "new-order": newOrderPanel(), reports: reportsPanel(d), workforce: workforcePanel(d), ...(viewer() ? {} : {recipients: recipientsPanel(d)})};
   }
 
@@ -1080,6 +1081,7 @@
     document.querySelectorAll("main > .tabpage").forEach(p => { p.hidden = p.dataset.page !== tab; });
     document.querySelectorAll("main .agentdetail").forEach(x => x.classList.toggle("open", x.id === hashId()));
     paintTabs();
+    SERVICES.shown(tab === "services");
   }
 
   // Top of a page = just under the tab bar, without jumping back up to the logo.
@@ -1126,6 +1128,9 @@
     };
   }
 
+  const SERVICES = window.HQ_SERVICES;  // web/services.js: the "Servisler" page
+  const servicesContext = {gh, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => paintTabs()};
+
   function render() {
     const d = data, restore = keepPieces(), ids = tabList(d).map(x => x.id), first = !tab;
     if (!ids.includes(tab)) {
@@ -1137,6 +1142,7 @@
       Object.entries(pages(d)).map(([id, html]) => `<div class="tabpage" data-page="${id}">${html}</div>`).join("");
     restore();
     paintUsage(d);
+    SERVICES.mount(servicesContext, tab === "services");
     showTab();
     if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) el.scrollIntoView({block: "start"}); }
   }
@@ -1192,6 +1198,7 @@
 
   function signOut(message) {
     // Answers read with this person's key must not reach whoever signs in next in the same tab.
+    SERVICES.reset();
     etags.clear(); patchCache.clear(); closedCache = null; handled.clear(); shots.splice(0);
     rateResetAt = null; clearTimeout(showRateLimit.timer);
     session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); localStorage.removeItem(ROLE_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);
