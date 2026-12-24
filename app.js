@@ -32,7 +32,7 @@
   const NAME_KEY = "hq-web-name";
   const ROLE_KEY = "hq-web-role";  // "viewer" = read-only reviewer who sends suggestions to Cem
   const SUGGEST_LABEL = "hq-oneri";
-  const VIEWER_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=HiJemba%20HQ%20inceleme&description=Read-only%20HQ%20web%20panel&expires_in=90&contents=read&issues=write&pull_requests=read&checks=read";  // who is using this device (e.g. Melike on Cem's account); shown in records
+  const VIEWER_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=HiJemba%20HQ%20inceleme&description=Read-only%20HQ%20web%20panel&expires_in=90&contents=read&issues=write&pull_requests=read&checks=read&actions=read";  // who is using this device (e.g. Melike on Cem's account); shown in records
   const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow,read:org,manage_billing:enterprise&description=HiJemba%20HQ%20web%20panel";
   const TOKEN_RE = /^(ghp_|github_pat_|gho_|ghu_)[A-Za-z0-9_]{20,255}$/;
   const OUTCOMES = {approve: ["karar:onaylandi", "Onaylandı"], reject: ["karar:reddedildi", "Reddedildi"], answer: ["karar:yanitlandi", "Yanıtlandı"]};
@@ -1064,11 +1064,11 @@
       ? (tr ? ["Telefonda ya da bilgisayarda github.com'a Cem'in HiJemba hesabıyla giriş yapılmış olsun.",
                "Aşağıdaki \"GitHub'da inceleme anahtarı oluştur\" düğmesine bas.",
                "\"Repository access\" bölümünde \"All repositories\" seç.",
-               "\"Permissions\" bölümünde şunları seç (sayfa çoğunu hazır getirir): Contents: Read-only, Pull requests: Read-only, Issues: Read and write, Checks: Read-only. Başka hiçbir izin verme.",
+               "\"Permissions\" bölümünde şunları seç (sayfa çoğunu hazır getirir): Contents: Read-only, Pull requests: Read-only, Issues: Read and write, Checks: Read-only, Actions: Read-only. Başka hiçbir izin verme.",
                "En alttaki yeşil \"Generate token\" düğmesine bas, github_pat_ ile başlayan anahtarı kopyala.",
                "Bu sayfaya dön, adını ve anahtarı yaz, Giriş yap'a bas."]
             : ["Be signed in to github.com with Cem's HiJemba account on this device.", "Press \"Create a review key on GitHub\" below.",
-               "Under \"Repository access\" choose \"All repositories\".", "Under \"Permissions\" choose: Contents Read-only, Pull requests Read-only, Issues Read and write, Checks Read-only. Nothing else.",
+               "Under \"Repository access\" choose \"All repositories\".", "Under \"Permissions\" choose: Contents Read-only, Pull requests Read-only, Issues Read and write, Checks Read-only, Actions Read-only. Nothing else.",
                "Press the green \"Generate token\" button and copy the key that starts with github_pat_.", "Come back, enter your name and the key, press Sign in."])
       : ["login_s1", "login_s2", "login_s3", "login_s4", "login_s5"].map(k => t[k])).map(x => `<li>${esc(x)}</li>`).join("");
     const roles = `<div class="roles" role="radiogroup"><label class="pick"><input type="radio" name="role" value="admin"${isViewer ? "" : " checked"}><span><strong>${tr ? "Yönetici" : "Owner"}</strong> · ${tr ? "onaylar, birleştirir, iş emri açar (Cem)" : "approves, merges, opens work orders (Cem)"}</span></label>` +

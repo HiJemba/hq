@@ -18,13 +18,13 @@
   ];
   const S = {
     tr: {database: "Supabase Migration / Functions", api: "Backend Elastic Beanstalk", site: "Frontend S3 + CloudFront", ios: "Codemagic iOS Build", android: "Android Deploy", all: "Hepsini yayınla",
-      ready: "Her şey yayında", waits: "adımda yayınlanmamış kod var", fails: "adımda sorun var", runs: "Yayın sürüyor", never: "Henüz yayın yapılmadı", live: "adım yayında", nopc: "Bilgisayar gerekmez",
+      ready: "Her şey yayında", waits: "adımda yayınlanmamış kod var", fails: "adımda sorun var", partly: "adım buradan henüz yayınlanmadı", runs: "Yayın sürüyor", never: "Henüz yayın yapılmadı", live: "adım yayında", nopc: "Bilgisayar gerekmez",
       c_ok: "Güncel", c_new: "Yayınlanmamış yeni kod var", c_fail: "Son yayın hatalı bitti", c_busy: "Çalışıyor", c_queue: "Sırada", c_none: "Henüz çalışmadı", c_cancel: "Durduruldu", c_ask: "Veritabanı değişikliği onay bekliyor",
       s_ok: "Güncel", s_warn: "Dikkat", s_fail: "Sorun var", s_busy: "Çalışıyor", s_unknown: "Bilinmiyor",
       pin: "Deploy şifresi", go: "Başlat", pin_bad: "Şifre 6 ile 12 arası rakamdır.", note: "Şifre şifreli gider, kaydedilmez.", all_note: "Sıra: veritabanı, sunucu, site, sonra iPhone ve Android. Bir adım hata verirse sonrakiler başlamaz.", db_ok: "Bekleyen veritabanı değişikliğini de uygula", sending: "GitHub'a iletiliyor…", sent: "Başladı ✓ Bu sayfayı kapatabilirsin.", failed: "Başlatılamadı", nokey: "Şifreleme anahtarı okunamadı. Sayfayı yenile.", busy: "Süren bir yayın var; bitince yeniden başlatılabilir.", readonly: "Deploy'u yalnız yönetici başlatabilir.", nosetup: "GitHub'dan yayın henüz kurulmadı.",
       when: "Son yayın", took: "Süre", code: "Kod", log: "GitHub kaydı", close: "Kapat", why: "Neden", min: "dk", history: "Son yayınlar", loading: "Okunuyor…", stopped: "Son yayın başlamadı", unread: "Yeni kod var mı, okunamadı"},
     en: {database: "Supabase Migration / Functions", api: "Backend Elastic Beanstalk", site: "Frontend S3 + CloudFront", ios: "Codemagic iOS Build", android: "Android Deploy", all: "Deploy everything",
-      ready: "Everything is live", waits: "steps with undeployed code", fails: "steps with a problem", runs: "Deploy running", never: "No deploy yet", live: "steps live", nopc: "No computer needed",
+      ready: "Everything is live", waits: "steps with undeployed code", fails: "steps with a problem", partly: "steps not deployed from here yet", runs: "Deploy running", never: "No deploy yet", live: "steps live", nopc: "No computer needed",
       c_ok: "Up to date", c_new: "New code not deployed yet", c_fail: "Last deploy failed", c_busy: "Running", c_queue: "Waiting its turn", c_none: "Has not run yet", c_cancel: "Stopped", c_ask: "A database change needs approval",
       s_ok: "Up to date", s_warn: "Attention", s_fail: "Problem", s_busy: "Running", s_unknown: "Unknown",
       pin: "Deploy PIN", go: "Start", pin_bad: "The PIN is 6 to 12 digits.", note: "The PIN is sent encrypted and not stored.", all_note: "Order: database, server, site, then iPhone and Android. If a step fails, the next ones do not start.", db_ok: "Also apply waiting database changes", sending: "Sending to GitHub…", sent: "Started ✓ You can close this page.", failed: "Could not start", nokey: "The encryption key could not be read. Reload the page.", busy: "A deploy is running; start again when it ends.", readonly: "Only the owner can start a deploy.", nosetup: "Deploying from GitHub is not set up yet.",
@@ -68,14 +68,17 @@
     if (!ctx || loading) return; loading = true; const g = gen, c = ctx, ok = () => { if (g !== gen) throw new Error("signed out"); };
     try {
       await Promise.all(Object.entries(REPO).map(async ([side, repo]) => {
-        const [out, head] = await Promise.all([c.gh(`repos/${repo}/actions/workflows/${FLOW}/runs?per_page=20`), c.gh(`repos/${repo}/commits/main`)]); ok();
+        const [out, head] = await Promise.all([c.gh(`repos/${repo}/actions/workflows/${FLOW}/runs?per_page=50`), c.gh(`repos/${repo}/commits/main`)]); ok();
         runs[side] = out.workflow_runs || []; heads[side] = head.sha;
-        await Promise.all(runs[side].slice(0, 12).map(async r => {
-          if (jobs.has(r.id) && (jobs.get(r.id).final)) return;
-          const l = (await c.gh(`repos/${repo}/actions/runs/${r.id}/jobs?per_page=30`)).jobs || []; ok(); l.final = !active(r); jobs.set(r.id, l);
+        const read = async (r) => {
+          const try_ = r.run_attempt || 1; if (jobs.has(r.id) && jobs.get(r.id).final === try_) return; // a re-run keeps the id
+          const l = (await c.gh(`repos/${repo}/actions/runs/${r.id}/jobs?per_page=30`)).jobs || []; ok(); l.final = active(r) ? 0 : try_; jobs.set(r.id, l);
           // The workflow says in one line why it stopped (::error title=...::).
           await Promise.all(l.filter(j => j.conclusion === "failure" && !notes.has(j.id)).map(async j => { const a = await c.gh(`repos/${repo}/check-runs/${j.id}/annotations`).catch(() => null); if (a) notes.set(j.id, a.filter(x => x.title && x.annotation_level === "failure").map(x => ({title: x.title, text: String(x.message).slice(0, 200)}))); }));
-        }));
+        };
+        await Promise.all(runs[side].slice(0, 12).map(read));
+        // A step that is deployed rarely can be further back: look until its last good deploy is found.
+        for (const r of runs[side].slice(12)) if (STEPS.some(s => s.side === side && hits(r, s) && !lastGood(s))) await read(r);
         await Promise.all(STEPS.filter(s => s.side === side).map(async s => {
           const r = lastGood(s); if (!r) return; const k = freshKey(s, r); if (typeof fresh.get(k) === "boolean") return;
           if (r.head_sha === heads[side]) { fresh.set(k, false); return; }
@@ -94,7 +97,7 @@
     if (!runs.backend || !runs.frontend) return `<p class="notice">${esc(error || T("loading"))}</p>`;
     const st = STEPS.map(s => ({...s, ...state(s)})), n = (k) => st.filter(x => x.s === k).length, all = st.length, C = 2 * Math.PI * 52; let at = 0;
     const arcs = [["ok", n("ok")], ["run", n("busy")], ["warn", n("warn") + n("unknown")], ["fail", n("fail")]].map(([k, v]) => { if (!v) return ""; const len = C * v / all, a = `<circle class="arc ${k}" cx="60" cy="60" r="52" stroke-dasharray="${Math.max(0, len - (v === all ? 0 : 3)).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}"/>`; at += len; return a; }).join("");
-    const say = running() ? T("runs") : n("fail") ? `${n("fail")} ${T("fails")}` : n("unknown") === all ? T("never") : n("warn") ? `${n("warn")} ${T("waits")}` : T("ready");
+    const say = running() ? T("runs") : n("fail") ? `${n("fail")} ${T("fails")}` : n("unknown") === all ? T("never") : n("warn") ? `${n("warn")} ${T("waits")}` : n("unknown") ? `${n("unknown")} ${T("partly")}` : T("ready");
     const log = Object.entries(runs).flatMap(([side, l]) => l.slice(0, 10).map(r => ({...r, side}))).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10);
     // Newest run of each repository stopped before any step: wrong PIN, expired request or failing tests.
     const halted = Object.values(runs).map(l => l[0]).filter(r => r && !active(r) && (lockOf(r) || {}).conclusion === "failure").flatMap(r => (notes.get(lockOf(r).id) || []).map(x => x.text));
@@ -145,7 +148,7 @@
 
   document.addEventListener("click", e => {
     if (!ctx || !e.target.closest) return; const el = e.target.closest("[data-hqc-step]");
-    if (e.target.closest("[data-hqc-close]")) dialog().close(); else if (el) { sheetId = el.dataset.hqcStep; note = null; sheet(); }
+    if (e.target.closest("[data-hqc-close]")) dialog().close(); else if (el) { sheetId = el.dataset.hqcStep; note = null; dialog().innerHTML = ""; sheet(); } // a new request starts with an empty PIN and no database tick
   });
   document.addEventListener("submit", e => {
     if (!ctx || !e.target.matches("[data-hqc-start]")) return; e.preventDefault();
