@@ -1,6 +1,6 @@
 /* HiJemba HQ web panel: "Servisler" page (Cem, 2026-12-24).
  *
- * One visual page for every outside service: lights, a test button, fees, usage against limits,
+ * One page per heading (buttons in the tab bar) for every outside service: lights, a test button, fees, usage against limits,
  * what was really paid, and a calendar of everything that expires. The data is a small summary that the
  * admin agent on Cem's computer pushes to the private repo (branch hq-services, services.json); the test
  * button leaves a request on hq-data that the agent picks up within seconds. No secrets reach this page.
@@ -42,7 +42,7 @@
       ok: "Çalışıyor", warn: "Dikkat", fail: "Sorun var", unknown: "Bilinmiyor", busy: "Deneniyor", test_mode: "Test modu",
       open: "Hesabı aç", bill: "Fatura", try: "Kendin dene", only: "Bunu test et", close: "Kapat", owner: "Hesap", local: "Bu bilgisayarda doğru Chrome hesabıyla aç", noprofile: "Bu hesap bu bilgisayardaki Chrome'da ekli değil; düz bağlantı açılır.",
       free: "Ücretsiz", included: "dahil", per_month: "ay", per_year: "yıl", once: "bir kez", commission: "Satıştan kesinti", k_free: "Sürekli ücreti yok", k_monthly: "Aylık", k_usage: "Kullandıkça", k_yearly: "Yıllık", inside_free: "Ücretsiz sınırda",
-      money: "Ücretler", paid: "Ödenenler", total: "Bugüne kadar ödenen", by_month: "Ay ay ödenen", all_split: "Toplamın dağılımı", month_split: "Ayın dağılımı", prev: "Önceki ay", next: "Sonraki ay", going: "ay sürüyor", nothing: "Ödeme yok", table: "Ödeme listesi", est: "tahmini", fxnote: "Dolarlar, ödeme gününün Kanada Merkez Bankası kuruyla çevrildi; bankanın kestiği tutar biraz farklı olabilir.", avg: "Aylık ortalama", other: "Diğer", date: "Tarih", service: "Servis", amount: "Tutar", month: "Ay",
+      s_test: "Test", s_mail: "Alan adı, posta", s_usage: "Kullanım", money: "Ücretler", paid: "Ödenenler", total: "Bugüne kadar ödenen", by_month: "Ay ay ödenen", all_split: "Toplamın dağılımı", month_split: "Ayın dağılımı", prev: "Önceki ay", next: "Sonraki ay", going: "ay sürüyor", nothing: "Ödeme yok", table: "Ödeme listesi", est: "tahmini", fxnote: "Dolarlar, ödeme gününün Kanada Merkez Bankası kuruyla çevrildi; bankanın kestiği tutar biraz farklı olabilir.", avg: "Aylık ortalama", other: "Diğer", date: "Tarih", service: "Servis", amount: "Tutar", month: "Ay",
       usage: "Kullanım ve limit", days_left: "gün yeter", credit: "Kredi", balance: "Bakiye", cal: "Takvim", later: "Daha sonra", today: "bugün", tomorrow: "yarın", days: "gün",
       t_manual: "Sen yenileyeceksin", t_auto: "Kendi yenilenir", t_pay: "Ödeme", t_end: "Bilerek bitiyor",
       w_membership: "Üyelik", w_mailbox: "E-posta kutusu", w_renew: "Yenileme", w_credit_out: "Kredi bitiyor", w_card: "Kart bitiyor", w_ssl: "SSL", w_key: "API anahtarı", w_secret: "Giriş anahtarı", w_cert: "iOS sertifikası", w_profile: "iOS profili", w_domain: "Alan adı", w_let_go: "Bırakılıyor", w_monthly: "Aylık ödeme",
@@ -56,7 +56,7 @@
       ok: "Working", warn: "Attention", fail: "Problem", unknown: "Unknown", busy: "Testing", test_mode: "Test mode",
       open: "Open account", bill: "Billing", try: "Try it yourself", only: "Test this one", close: "Close", owner: "Account", local: "Open with the right Chrome account on this computer", noprofile: "This account is not in Chrome on this computer; a plain link opens.",
       free: "Free", included: "included", per_month: "mo", per_year: "yr", once: "one time", commission: "Cut from sales", k_free: "No running fee", k_monthly: "Monthly", k_usage: "Pay as you go", k_yearly: "Yearly", inside_free: "Within free limit",
-      money: "Fees", paid: "Payments", total: "Paid to date", by_month: "Paid per month", all_split: "Split of the total", month_split: "Split of the month", prev: "Previous month", next: "Next month", going: "month in progress", nothing: "No payments", table: "Payment list", est: "estimate", fxnote: "US dollars are converted at the Bank of Canada rate of the payment day; the amount your bank charged can differ slightly.", avg: "Monthly average", other: "Other", date: "Date", service: "Service", amount: "Amount", month: "Month",
+      s_test: "Test", s_mail: "Domains, mail", s_usage: "Usage", money: "Fees", paid: "Payments", total: "Paid to date", by_month: "Paid per month", all_split: "Split of the total", month_split: "Split of the month", prev: "Previous month", next: "Next month", going: "month in progress", nothing: "No payments", table: "Payment list", est: "estimate", fxnote: "US dollars are converted at the Bank of Canada rate of the payment day; the amount your bank charged can differ slightly.", avg: "Monthly average", other: "Other", date: "Date", service: "Service", amount: "Amount", month: "Month",
       usage: "Usage and limits", days_left: "days left", credit: "Credit", balance: "Balance", cal: "Calendar", later: "Later", today: "today", tomorrow: "tomorrow", days: "days",
       t_manual: "You renew it", t_auto: "Renews itself", t_pay: "Payment", t_end: "Ending on purpose",
       w_membership: "Membership", w_mailbox: "Mailbox", w_renew: "Renewal", w_credit_out: "Credit runs out", w_card: "Card expires", w_ssl: "SSL", w_key: "API key", w_secret: "Sign-in key", w_cert: "iOS certificate", w_profile: "iOS profile", w_domain: "Domain", w_let_go: "Letting go", w_monthly: "Monthly payment",
@@ -76,7 +76,7 @@
   const ICON = {ok: "✓", warn: "!", fail: "✕", unknown: "?", busy: "…"};
   const TYPE_ICON = {manual: "✋", auto: "↻", pay: "$", end: "■"};
 
-  let ctx = null, root = null, snap = null, error = "", pending = null, month = null, openId = null, openDate = null, timer = null, visible = false, polling = false, calX = 0, tableOpen = false, notice = "", smsNote = null, shownState = "", gen = 0;
+  let ctx = null, root = null, snap = null, error = "", pending = null, month = null, openId = null, openDate = null, timer = null, visible = false, polling = false, calX = 0, tableOpen = false, notice = "", smsNote = null, shownState = "", painted = "", gen = 0;
   const L = () => (ctx && ctx.lang() === "en" ? "en" : "tr");
   const T = (k) => S[L()][k] || k;
   const loc = () => (L() === "tr" ? "tr-TR" : "en-CA");
@@ -143,10 +143,38 @@
     const label = s === "warn" && it.testMode ? T("test_mode") : T(s);
     return `<button type="button" class="svc-tile ${s}" data-svc-open="${esc(it.id)}"><span class="svc-top">${logo(it.id, 30)}${lamp(s)}</span><strong>${esc(name(it.id))}</strong><span class="svc-state">${esc(label)}</span>${feeChip(it)}${top ? bar(top.p, level(top.p)) : `<span class="svc-nobar"></span>`}</button>`;
   }
-  function tiles() {
-    const known = new Set(GROUPS.flatMap(g => g[1])), extra = snap.items.filter(i => !known.has(i.id)).map(i => i.id);
-    return GROUPS.map(([g, ids], k) => { const list = (k === 1 ? [...ids, ...extra] : ids).map(item).filter(Boolean);
-      return list.length ? `<div class="svc-group"><h3>${esc(T(g))}</h3><div class="svc-grid">${list.map(tile).join("")}</div></div>` : ""; }).join("");
+  function groupItems(g) {
+    const known = new Set(GROUPS.flatMap(x => x[1])), extra = snap.items.filter(i => !known.has(i.id)).map(i => i.id);
+    return [...GROUPS.find(x => x[0] === g)[1], ...(g === "g_infra" ? extra : [])].map(item).filter(Boolean);
+  }
+  const tiles = (g) => `<div class="svc-grid">${groupItems(g).map(tile).join("")}</div>`;
+  // The opening page: every service as one small lit button, so a test can be followed at a glance.
+  const strip = () => `<div class="svc-strip">${GROUPS.flatMap(g => groupItems(g[0])).map(it => { const s = stateOf(it), n = `${name(it.id)}: ${s === "warn" && it.testMode ? T("test_mode") : T(s)}`; return `<button type="button" class="${s}" data-svc-open="${esc(it.id)}" title="${esc(n)}" aria-label="${esc(n)}">${logo(it.id, 28)}${lamp(s)}</button>`; }).join("")}</div>`;
+
+  // ---------- page buttons: one per heading, the address (#svc-...) says which is open ----------
+  const GROUP_TAB = {"svc-app": "g_app", "svc-infra": "g_infra", "svc-store": "g_store", "svc-mail": "g_mail"};
+  function tabs() {
+    const base = [["services", "s_test"], ["svc-app", "g_app"], ["svc-infra", "g_infra"], ["svc-store", "g_store"], ["svc-mail", "s_mail"], ["svc-cal", "cal"], ["svc-usage", "s_usage"], ["svc-fees", "money"], ["svc-paid", "paid"]];
+    return base.map(([id, k]) => {
+      const out = {id, label: T(k), count: "…"};
+      if (id === "services") return {...out, count: "▶", live: !!running()};
+      if (!snap) return out;
+      if (GROUP_TAB[id]) { const l = groupItems(GROUP_TAB[id]), bad = l.filter(i => i.state === "fail").length; return {...out, count: bad || `${l.filter(i => i.state === "ok").length}/${l.length}`, alarm: bad > 0}; }
+      if (id === "svc-cal") return {...out, count: dateList().length};
+      if (id === "svc-usage") return {...out, count: `%${Math.round(Math.max(0, ...snap.items.flatMap(i => (i.usage || []).map(u => 100 * u.used / u.limit))))}`};
+      if (id === "svc-fees") return {...out, count: snap.items.filter(i => i.fee && i.fee.amount && ["monthly", "yearly", "usage"].includes(i.fee.kind) && !i.fee.free).length};
+      return {...out, count: cash(Math.round(payData().total), "CAD")};
+    });
+  }
+  const section = () => { const h = location.hash.slice(1); return tabs().some(x => x.id === h) ? h : "services"; };
+  function page(id) {
+    if (id === "services") return hero() + strip();
+    const head = (k) => (notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "") + `<h2 class="svc-h">${esc(T(k))}</h2>`;
+    if (GROUP_TAB[id]) return head(GROUP_TAB[id]) + tiles(GROUP_TAB[id]);
+    if (id === "svc-cal") return head("cal") + calendar();
+    if (id === "svc-usage") return head("usage") + gauges();
+    if (id === "svc-fees") return head("money") + fees();
+    return head("paid") + ((snap.payments || []).length ? payments() : `<p class="notice">${esc(T("nothing"))}</p>`);
   }
   function fees() {
     const by = {free: [], monthly: [], usage: [], yearly: []};
@@ -238,10 +266,11 @@
 
   function paint() {
     if (!root) return;
+    painted = section();
     if (!snap) { root.innerHTML = `<p class="notice">${esc(error || "…")}</p>`; return; }
     const cal = root.querySelector("[data-svc-cal]"); if (cal) calX = cal.scrollLeft;
     const focus = root.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
-    root.innerHTML = hero() + tiles() + `<h2 class="svc-h">${esc(T("cal"))}</h2>${calendar()}<h2 class="svc-h">${esc(T("usage"))}</h2>${gauges()}<h2 class="svc-h">${esc(T("money"))}</h2>${fees()}${(snap.payments || []).length ? `<h2 class="svc-h">${esc(T("paid"))}</h2>${payments()}` : ""}<div class="svc-tip" hidden></div>`;
+    root.innerHTML = page(painted) + `<div class="svc-tip" hidden></div>`;
     const c2 = root.querySelector("[data-svc-cal]"); if (c2) c2.scrollLeft = calX;
     drawLine();
     if (focus) { const el = root.querySelector(focus); if (el) el.focus({preventScroll: true}); }
@@ -383,7 +412,8 @@
       const was = visible; visible = isOpen; paint();
       if (!snap || (isOpen && !was)) pull().then(schedule); else if (!timer) schedule();
     },
-    shown(isOpen) { const was = visible; visible = isOpen; if (isOpen && !was) { paint(); pull().then(schedule); } },
+    shown(isOpen) { const was = visible; visible = isOpen; if (isOpen && (!was || painted !== section())) paint(); if (isOpen && !was) pull().then(schedule); },
+    tabs, section,
     reset() { gen++; clearTimeout(timer); timer = null; const d = document.getElementById("svc-sheet"); if (d) d.remove(); ctx = null; root = null; snap = null; shownState = ""; pending = null; month = null; openId = null; openDate = null; notice = ""; visible = false; },
     badge() { if (!snap) return {count: "…"}; const n = (s) => snap.items.filter(i => i.state === s).length, bad = n("fail"); return {count: bad || `${n("ok")}/${snap.items.length}`, alarm: bad > 0, live: !!running()}; },
     _test: {set: (s) => { snap = s; }, dateList, payData, splitOf},

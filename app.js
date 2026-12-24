@@ -833,14 +833,30 @@
     ];
   }
 
+  // Top row: one button per world, each with its own row of pages (Cem, 2026-12-24). A page moved here from
+  // the admin panel becomes one more entry: {id, label, href, open, pages, on, ...its number}.
+  let hqTab = "decisions";  // the HQ page to come back to
+  function worlds(d) {
+    const outside = tab === "services";
+    if (!outside && tab) hqTab = tab;
+    return [
+      {id: "outside", label: t.tab_services, href: "services", open: outside, pages: SERVICES.tabs, on: SERVICES.section, columns: "five", ...SERVICES.badge()},
+      {id: "hq", label: t.tab_hq, href: hqTab, open: !outside, pages: () => tabList(d).filter(x => x.id !== "services"), on: () => tab, count: pendingDecisions(d).length + readyPrs(d).length, todo: true},
+    ];
+  }
+
   function paintTabs() {
     const nav = $("#tabs");
     nav.hidden = !data;
     nav.setAttribute("aria-label", t.nav_label);
-    nav.innerHTML = !data ? "" : tabList(data).map(x => {
-      const cls = [x.id === tab ? "on" : "", x.todo && x.count ? "todo" : "", x.live ? "live-tab" : "", x.alarm ? "alarm" : ""].filter(Boolean).join(" ");
-      return `<a href="#${x.id}"${cls ? ` class="${cls}"` : ""}${x.id === tab ? ' aria-current="page"' : ""}${x.hint ? ` title="${esc(x.hint)}"` : ""}><span>${esc(x.label)}</span><b>${esc(x.count)}</b></a>`;
-    }).join("");
+    if (!data) { nav.innerHTML = ""; return; }
+    const button = (x, href, on, current) => {
+      const cls = [on ? "on" : "", x.todo && x.count ? "todo" : "", x.live ? "live-tab" : "", x.alarm ? "alarm" : ""].filter(Boolean).join(" ");
+      return `<a href="#${href}"${cls ? ` class="${cls}"` : ""}${on ? ` aria-current="${current}"` : ""}${x.hint ? ` title="${esc(x.hint)}"` : ""}><span>${esc(x.label)}</span><b>${esc(x.count)}</b></a>`;
+    };
+    const all = worlds(data), w = all.find(x => x.open), on = w.on();
+    nav.innerHTML = `<div class="modes">${all.map(x => button(x, x.href, x.open, "true")).join("")}</div>` +
+      `<div class="pagetabs${w.columns ? " " + w.columns : ""}">${w.pages().map(x => button(x, x.id, x.id === on, "page")).join("")}</div>`;
   }
 
   function openWorkPanel(d) {
@@ -1068,7 +1084,7 @@
   }
 
   let tab = null;  // id of the open tab
-  const tabOf = (id) => id.startsWith("agent-") ? "team" : id === "decision-log" ? "decisions" : id;
+  const tabOf = (id) => id.startsWith("agent-") ? "team" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : id;
   const hashId = () => location.hash.slice(1);
 
   function pages(d) {
@@ -1091,7 +1107,7 @@
     if (!data || !id || !tabList(data).some(x => x.id === tabOf(id))) return;
     tab = tabOf(id);
     showTab();
-    if (id === tab) toPageTop(); else { const el = document.getElementById(id); if (el) el.scrollIntoView({block: "start"}); }
+    if (id === tab || tab === "services") toPageTop(); else { const el = document.getElementById(id); if (el) el.scrollIntoView({block: "start"}); }
   }
   window.addEventListener("hashchange", () => go(hashId()));
   document.addEventListener("click", e => {

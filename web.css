@@ -69,7 +69,12 @@ details.notready>summary small{flex-basis:100%;font-weight:500;color:var(--muted
 details.notready>.prcard{margin:0 .8rem .8rem}
 /* Page tabs (Cem, 2026-12-22): equal buttons, number underneath, open one green, always on screen. */
 header{position:static;padding-top:.55rem;padding-bottom:.55rem}
-#tabs{position:sticky;top:0;z-index:3;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.45rem;padding:.5rem max(1.25rem,calc((100% - 1280px)/2));background:rgba(255,255,255,.96);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);box-shadow:0 4px 18px var(--shadow)}
+#tabs .pagetabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.45rem}
+/* Outside services / HQ team: the two worlds above the page buttons (Cem, 2026-12-24). */
+#tabs .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:.45rem;margin-bottom:.45rem}
+#tabs .modes a{flex-direction:row;justify-content:center;gap:.6rem;height:44px;padding:0 .6rem;font-size:1rem;font-weight:800}
+#tabs .modes a.on{background:var(--navy);border-color:var(--navy)}
+#tabs{position:sticky;top:0;z-index:3;padding:.5rem max(1.25rem,calc((100% - 1280px)/2));background:rgba(255,255,255,.96);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);box-shadow:0 4px 18px var(--shadow)}
 #tabs[hidden],.tabpage[hidden]{display:none}
 #tabs a{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-width:0;height:58px;padding:.4rem .3rem .3rem;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--navy);text-align:center;text-decoration:none;font-size:.76rem;font-weight:700;line-height:1.15;transition:border-color .15s,background .15s}
 @media(hover:hover){#tabs a:not(.on):hover{border-color:#087f5b;background:#ebfbee}}
@@ -80,12 +85,13 @@ header{position:static;padding-top:.55rem;padding-bottom:.55rem}
 #tabs a.on{background:#087f5b;border-color:#087f5b;color:#fff}
 #tabs a.on b{color:#fff}
 .agentdetail.open{display:block}
-section[id],.agentdetail,.prcard{scroll-margin-top:88px}
+section[id],.agentdetail,.prcard{scroll-margin-top:140px}
 @media(max-width:900px){
-  #tabs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;padding:.4rem .5rem}
+  #tabs{padding:.4rem .5rem}#tabs .modes{gap:.3rem;margin-bottom:.35rem}#tabs .modes a{height:42px;font-size:.9rem}
+  #tabs .pagetabs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}#tabs .pagetabs.five{grid-template-columns:repeat(5,minmax(0,1fr))}
   #tabs a{height:50px;padding:.3rem .15rem .2rem;border-radius:10px;font-size:.66rem}
   #tabs b{font-size:.95rem}
-  section[id],.agentdetail,.prcard{scroll-margin-top:126px}
+  section[id],.agentdetail,.prcard{scroll-margin-top:172px}
 }
 /* Open work as cards: title, short explanation, full text on demand (Cem, 2026-12-22). */
 a.av{color:#fff;text-decoration:none}a.av.on{background:#087f5b}
