@@ -76,7 +76,7 @@
   const ICON = {ok: "✓", warn: "!", fail: "✕", unknown: "?", busy: "…"};
   const TYPE_ICON = {manual: "✋", auto: "↻", pay: "$", end: "■"};
 
-  let ctx = null, root = null, snap = null, error = "", pending = null, month = null, openId = null, openDate = null, timer = null, visible = false, polling = false, calX = 0, tableOpen = false, notice = "", smsNote = null, seenRun = "", gen = 0;
+  let ctx = null, root = null, snap = null, error = "", pending = null, month = null, openId = null, openDate = null, timer = null, visible = false, polling = false, calX = 0, tableOpen = false, notice = "", smsNote = null, shownState = "", gen = 0;
   const L = () => (ctx && ctx.lang() === "en" ? "en" : "tr");
   const T = (k) => S[L()][k] || k;
   const loc = () => (L() === "tr" ? "tr-TR" : "en-CA");
@@ -156,7 +156,7 @@
   }
 
   // ---------- payments ----------
-  const cad = (p) => p.cad == null ? p.amount * 1.4 : p.cad;
+  const cad = (p) => p.cad != null ? p.cad : p.cur === "CAD" ? p.amount : p.amount * 1.4;  // 1.4: rough rate, only until the agent has the day's own
   function payData() {
     const list = snap.payments || [], sums = {};
     list.forEach(p => { const m = p.date.slice(0, 7); (sums[m] = sums[m] || []).push(p); });
@@ -285,7 +285,8 @@
       const res = await ctx.gh(`repos/${REPO}/contents/${FILE}?ref=${BRANCH}`);
       if (g !== gen) return;
       const next = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(res.content || "").replace(/\s/g, "")), c => c.charCodeAt(0))));
-      const changed = !snap || next.at !== snap.at; snap = next; error = "";
+      const was = shownState; snap = next; error = ""; shownState = `${snap.at}|${online()}|${!!running()}`;  // the computer can go quiet without a new snapshot
+      const changed = shownState !== was;
       const r = snap.run, mine = pending && r && r.id === pending.id;
       if (mine && pending.phase === "sent") pending.phase = "seen";
       if (mine && r.finishedAt) {
@@ -310,21 +311,24 @@
     if (pending || running()) return;
     notice = ""; const id = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join("");
     pending = {id, kind, ids: ids || (kind === "sms" ? ["vonage"] : null), at: Date.now(), phase: "sent"}; refresh(); schedule();
+    // After a sign-out this request must stop: it may not be written with the next person's key.
+    const g = gen, by = ctx.actor(), c = ctx, alive = () => { if (g !== gen) throw new Error("signed out"); };
     try {
-      await ctx.ensureData();
+      await c.ensureData(); alive();
       for (let k = 0; ; k++) {
-        const cur = await ctx.readData(REQUEST, null);
-        try { await ctx.writeData(REQUEST, {id, at: new Date().toISOString(), by: ctx.actor(), kind, ids: ids || null, ...(to ? {to} : {})}, cur.sha, `HQ web panel: service ${kind}`); break; }
-        catch (e) { if (k >= 3 || ![409, 422].includes(e.status)) throw e; }
+        const cur = await c.readData(REQUEST, null); alive();
+        try { await c.writeData(REQUEST, {id, at: new Date().toISOString(), by, kind, ids: ids || null, ...(to ? {to} : {})}, cur.sha, `HQ web panel: service ${kind}`); break; }
+        catch (e) { alive(); if (k >= 3 || ![409, 422].includes(e.status)) throw e; }
       }
-    } catch (e) { pending = null; notice = `${T("failed")}: ${String(e.message || e).slice(0, 160)}`; refresh(); }
+    } catch (e) { if (g !== gen) return; pending = null; notice = `${T("failed")}: ${String(e.message || e).slice(0, 160)}`; refresh(); }
   }
   async function sendSms(raw) {
     const n = raw.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(n)) { smsNote = {ok: false, text: T("bad_number")}; sheet(); return; }
-    smsNote = null;
+    smsNote = null; const g = gen;
     const key = await crypto.subtle.importKey("jwk", snap.sms.jwk, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
     const box = new Uint8Array(await crypto.subtle.encrypt({name: "RSA-OAEP"}, key, new TextEncoder().encode("1" + n)));
+    if (g !== gen) return;
     await request("sms", null, btoa(String.fromCharCode(...box)));
   }
 
@@ -369,7 +373,7 @@
       if (!snap || (isOpen && !was)) pull().then(schedule); else if (!timer) schedule();
     },
     shown(isOpen) { const was = visible; visible = isOpen; if (isOpen && !was) { paint(); pull().then(schedule); } },
-    reset() { gen++; clearTimeout(timer); timer = null; const d = document.getElementById("svc-sheet"); if (d) d.remove(); ctx = null; root = null; snap = null; pending = null; month = null; openId = null; openDate = null; notice = ""; visible = false; },
+    reset() { gen++; clearTimeout(timer); timer = null; const d = document.getElementById("svc-sheet"); if (d) d.remove(); ctx = null; root = null; snap = null; shownState = ""; pending = null; month = null; openId = null; openDate = null; notice = ""; visible = false; },
     badge() { if (!snap) return {count: "…"}; const n = (s) => snap.items.filter(i => i.state === s).length, bad = n("fail"); return {count: bad || `${n("ok")}/${snap.items.length}`, alarm: bad > 0, live: !!running()}; },
     _test: {set: (s) => { snap = s; }, dateList, payData, splitOf},
   };
