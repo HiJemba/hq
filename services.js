@@ -194,8 +194,17 @@
     const path = (list, from) => list.map((p, i) => `${i ? "L" : "M"}${x(i + from).toFixed(1)} ${y(p.sum).toFixed(1)}`).join("");
     const open = pts.length > 1 && pts[pts.length - 1].m === all.now, solid = open ? pts.slice(0, -1) : pts, peak = pts.reduce((a, p, i) => p.sum > pts[a].sum ? i : a, 0);
     const every = W < 420 && pts.length > 7 ? 2 : 1, band = pts.length < 2 ? W : (W - l - r) / (pts.length - 1);
+    // Amount labels sit above the line: of three positions, take the one that needs the least lift.
+    const lineTop = (x0, x1) => { let m = H; pts.forEach((p, i) => { if (x(i) >= x0 && x(i) <= x1) m = Math.min(m, y(p.sum)); if (i) for (const q of [x0, x1]) if (q >= x(i - 1) && q <= x(i)) m = Math.min(m, y(pts[i - 1].sum) + (y(p.sum) - y(pts[i - 1].sum)) * (q - x(i - 1)) / (x(i) - x(i - 1))); }); return m; };
+    const taken = [], label = {};
+    for (const i of new Set([peak, pts.findIndex(p => p.m === month)])) {
+      if (i < 0) continue;
+      const txt = cash(Math.round(pts[i].sum), "CAD"), w = txt.length * 9 + 4;
+      const best = [-w / 2, 6, -w - 6].map(dx => { const x0 = Math.min(Math.max(x(i) + dx, 2), W - w - 2); let ty = Math.min(lineTop(x0 - 4, x0 + w + 4) - 8, y(pts[i].sum) - 13); for (const q of taken) if (x0 < q.x1 && x0 + w > q.x0 && Math.abs(ty - q.ty) < 17) ty = q.ty - 17; return {x0, x1: x0 + w, ty}; }).filter(c => c.ty >= 12).sort((a, c) => c.ty - a.ty)[0];
+      if (best) { taken.push(best); label[i] = `<text class="val" x="${((best.x0 + best.x1) / 2).toFixed(1)}" y="${best.ty.toFixed(1)}" text-anchor="middle">${txt}</text>`; }
+    }
     box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(T("by_month"))}">${g}<path class="area" d="${path(solid, 0)}L${x(solid.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${path(solid, 0)}"/>${open ? `<path class="ln open" d="${path(pts.slice(-2), pts.length - 2)}"/>` : ""}` +
-      pts.map((p, i) => `<g class="pt${p.m === month ? " on" : ""}" data-svc-pt="${p.m}" tabindex="0" role="button" aria-label="${esc(monthName(p.m, true))}: ${cash(Math.round(p.sum), "CAD")}"><rect class="hit" x="${(x(i) - band / 2).toFixed(1)}" y="0" width="${band.toFixed(1)}" height="${H}"/><circle cx="${x(i).toFixed(1)}" cy="${y(p.sum).toFixed(1)}" r="${p.m === month ? 7 : 5}"${open && i === pts.length - 1 ? ' class="hollow"' : ""}/>${p.m === month || i === peak ? `<text class="val" x="${x(i).toFixed(1)}" y="${(y(p.sum) - 13).toFixed(1)}" text-anchor="${i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"}">${cash(Math.round(p.sum), "CAD")}</text>` : ""}${i % every === (pts.length - 1) % every ? `<text class="ax" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(monthName(p.m))}</text>` : ""}</g>`).join("") + "</svg>";
+      pts.map((p, i) => `<g class="pt${p.m === month ? " on" : ""}" data-svc-pt="${p.m}" tabindex="0" role="button" aria-label="${esc(monthName(p.m, true))}: ${cash(Math.round(p.sum), "CAD")}"><rect class="hit" x="${(x(i) - band / 2).toFixed(1)}" y="0" width="${band.toFixed(1)}" height="${H}"/><circle cx="${x(i).toFixed(1)}" cy="${y(p.sum).toFixed(1)}" r="${p.m === month ? 7 : 5}"${open && i === pts.length - 1 ? ' class="hollow"' : ""}/>${label[i] || ""}${i % every === (pts.length - 1) % every ? `<text class="ax" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(monthName(p.m))}</text>` : ""}</g>`).join("") + "</svg>";
   }
 
   // ---------- usage and calendar ----------
@@ -220,9 +229,11 @@
     for (let i = 0; i < 12; i++) { const x = new Date(Date.UTC(n.getFullYear(), n.getMonth() + i, 1)), m = x.toISOString().slice(0, 7); cols.push({m, list: list.filter(d => d.date.slice(0, 7) === m)}); }
     const later = list.filter(d => d.date.slice(0, 7) > cols[11].m);
     const chip = (d, long) => `<button type="button" class="svc-date ${urgency(d)}" data-svc-date="${d.k}"><b>${long ? esc(d.date.slice(0, 7).split("-").reverse().join(".")) : Number(d.date.slice(8))}</b>${logo(d.id, 20)}<span>${esc(T("w_" + d.what))}${d.names.length > 1 ? ` ×${d.names.length}` : ""}</span><i>${TYPE_ICON[d.type]}</i></button>`;
+    // At most three dates under each other; a busy month grows sideways, so quiet months stay short.
+    const days = (l, long) => `<div class="days">${l.map(d => chip(d, long)).join("")}</div>`, wide = (l) => l.length > 3 ? ` w${Math.min(4, Math.ceil(l.length / 3))}` : "";
     return `<div class="svc-next">${first.map(d => { const left = daysTo(d.date); return `<button type="button" class="svc-count ${urgency(d)}" data-svc-date="${d.k}">${logo(d.id, 28)}<strong>${left > 1 ? left : esc(inDays(left))}${left > 1 ? `<small>${esc(T("days"))}</small>` : ""}</strong><span>${esc(BRAND[d.id] || d.name)}</span><b>${esc(T("w_" + d.what))}${d.amount ? ` · ${cash(d.amount, d.cur)}` : ""}</b></button>`; }).join("")}</div>
       <div class="svc-legend">${["manual", "pay", "auto", "end"].map(k => `<span class="${k}"><i>${TYPE_ICON[k]}</i>${esc(T("t_" + k))}</span>`).join("")}</div>
-      <div class="svc-cal" data-svc-cal tabindex="0" role="group" aria-label="${esc(T("cal"))}">${cols.map((c, i) => `<div class="mo${i ? "" : " now"}"><h4>${esc(monthName(c.m))}${i === 0 || c.m.endsWith("-01") ? ` <small>${c.m.slice(0, 4)}</small>` : ""}</h4>${c.list.map(d => chip(d)).join("")}</div>`).join("")}${later.length ? `<div class="mo later"><h4>${esc(T("later"))}</h4>${later.map(d => chip(d, true)).join("")}</div>` : ""}</div>`;
+      <div class="svc-cal" data-svc-cal tabindex="0" role="group" aria-label="${esc(T("cal"))}">${cols.map((c, i) => `<div class="mo${i ? "" : " now"}${wide(c.list)}"><h4>${esc(monthName(c.m))}${i === 0 || c.m.endsWith("-01") ? ` <small>${c.m.slice(0, 4)}</small>` : ""}</h4>${days(c.list)}</div>`).join("")}${later.length ? `<div class="mo later${wide(later)}"><h4>${esc(T("later"))}</h4>${days(later, true)}</div>` : ""}</div>`;
   }
 
   function paint() {

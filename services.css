@@ -54,11 +54,13 @@
 .svc-legend i{margin-right:.4rem}
 .svc-legend .manual i,.svc-date.manual i,.svc-say i.manual{background:#6a4ce2}.svc-legend .auto i,.svc-date.auto i,.svc-say i.auto{background:#12a150}.svc-legend .end i,.svc-date.end i,.svc-say i.end{background:#8a9bad}.svc-date.mid i{background:#c97a00}.svc-date.bad i{background:#d92626}
 .svc-cal{display:flex;gap:.5rem;overflow-x:auto;padding:.2rem .1rem .8rem;scroll-snap-type:x proximity}
-.svc-cal .mo{flex:0 0 176px;min-height:150px;padding:.6rem;border:1px solid var(--line);border-radius:16px;background:#fff;scroll-snap-align:start}
-.svc-cal .mo.now{border:2px solid var(--cyan)}.svc-cal .mo.later{flex-basis:210px;background:#f4fbff}
+.svc-cal .mo{flex:0 0 200px;padding:.6rem;border:1px solid var(--line);border-radius:16px;background:#fff;scroll-snap-align:start}
+.svc-cal .mo.now{border:2px solid var(--cyan)}.svc-cal .mo.later{flex-basis:226px;background:#f4fbff}
+.svc-cal .days{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.4rem;align-content:start}
+.svc-cal .mo.w2{flex-basis:384px}.svc-cal .mo.w3{flex-basis:568px}.svc-cal .mo.w4{flex-basis:752px}.svc-cal .mo.later.w2{flex-basis:436px}.svc-cal .mo.later.w3{flex-basis:646px}.svc-cal .mo.later.w4{flex-basis:856px}
 .svc-cal h4{margin:0 0 .5rem;font-size:1rem;font-weight:800;color:var(--navy);text-transform:capitalize}.svc-cal h4 small{color:var(--muted);font-weight:700}
 .svc-cal .mo:not(:has(button)){flex-basis:74px;background:transparent}
-button.svc-date{display:flex;align-items:center;gap:.45rem;width:100%;min-height:44px;margin:0 0 .4rem;padding:.35rem .45rem;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:700 .86rem/1.15 "Plus Jakarta Sans",sans-serif;text-align:left;cursor:pointer}
+button.svc-date{display:flex;align-items:center;gap:.45rem;width:100%;min-height:44px;margin:0;padding:.35rem .45rem;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:700 .86rem/1.15 "Plus Jakarta Sans",sans-serif;text-align:left;cursor:pointer}
 button.svc-date:hover{border-color:var(--cyan)}button.svc-date b{font-size:1.05rem;color:var(--navy);min-width:1.3em}button.svc-date span{flex:1;min-width:0}button.svc-date.mid{background:#fffaf0;border-color:#f0b23c}button.svc-date.bad{background:#fff5f5;border-color:#d92626}
 .mo.later button.svc-date b{font-size:.86rem}
 /* gauges */
