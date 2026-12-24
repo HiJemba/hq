@@ -19,7 +19,7 @@
       "tab-report": "Özet", "tab-rep-home": "Homeowner", "tab-rep-pro": "Pro'lar", "tab-rep-subs": "Aboneler", "tab-rep-revenue": "Ciro", "tab-rep-cats": "Kategoriler", "tab-rep-flow": "Talep, teklif, iş",
       "tab-traffic": "Ziyaretçi", "tab-trf-pages": "Sayfalar", "tab-trf-places": "Ülkeler", "tab-trf-tech": "Cihazlar", "tab-trf-health": "Hız ve hata", "tab-dep-cloud": "GitHub'dan yayın", "tab-dep-test": "Deneme alanı", "tab-dep-pc": "Bilgisayardan yayın", "tab-dep-history": "Bilgisayar geçmişi",
       refresh: "Yenile", refreshing: "Yenileniyor…", updated: "Güncellendi", nodata: "Bilgisayardaki ajan bu sayfayı henüz göndermedi. Birkaç dakika sonra gelir.", offline: "Bilgisayar kapalı; son bilinen durum gösteriliyor.", nopick: "Bilgisayar cevap vermedi. Admin paneli açık mı?", failed: "İstek gönderilemedi", refreshed: "Güncel ✓", notfresh: "Yenilenemedi, eski rakamlar duruyor.", stale: "Son yenileme başarısız oldu; bu rakamlar eski olabilir.",
-      week: "7 gün", year: "12 ay", this_week: "bu hafta", today: "bugün", total: "Toplam", none: "Henüz yok", hidden: "test ve kurucu hesabı sayılmıyor", testmoney: "Stripe test modunda: buradaki tutarlar gerçek para değil.",
+      week: "7 gün", year: "12 ay", this_week: "bu hafta", today: "bugün", total: "Toplam", none: "Henüz yok", hidden: "test ve kurucu hesabı sayılmıyor", testmoney: "Stripe test modunda. Test parası gerçek para değildir ve ciroya eklenmez.", test_box: "Test parası", test_sub: "gerçek para değil", test_balance: "Stripe test bakiyesi",
       homes: "Homeowner", pros: "Pro", newusers: "Yeni kayıtlar", active: "Aktif hesap", email_ok: "E-postası onaylı", phone_ok: "Telefonu onaylı", asking: "Talep açan", repeat: "Birden çok talep açan", hired: "Pro tutan", lastweek: "geçen hafta",
       available: "İşe açık", services: "Hizmet seçmiş", quoting: "Teklif veren", didjob: "İş bitiren", verified: "Belgesi onaylı", rating: "Ortalama puan", docs: "Belgeler", steps: "Nereye kadar geldiler",
       p_free: "Ücretsiz", p_growth: "Silver", p_pro: "Platinum", paid_subs: "Ücretli abone", plan_split: "Paket dağılımı", cancelling: "İptal edecek", new_paid: "Yeni ücretli", src_stripe: "Karttan", src_apple: "App Store", src_google: "Google Play", source: "Nereden ödüyorlar",
@@ -39,7 +39,7 @@
       "tab-report": "Summary", "tab-rep-home": "Homeowners", "tab-rep-pro": "Pros", "tab-rep-subs": "Subscribers", "tab-rep-revenue": "Revenue", "tab-rep-cats": "Categories", "tab-rep-flow": "Jobs and quotes",
       "tab-traffic": "Visitors", "tab-trf-pages": "Pages", "tab-trf-places": "Countries", "tab-trf-tech": "Devices", "tab-trf-health": "Speed, errors", "tab-dep-cloud": "From GitHub", "tab-dep-test": "Test area", "tab-dep-pc": "From the computer", "tab-dep-history": "Computer history",
       refresh: "Refresh", refreshing: "Refreshing…", updated: "Updated", nodata: "The agent on the computer has not sent this page yet. It comes in a few minutes.", offline: "The computer is off; this is the last known state.", nopick: "The computer did not answer. Is the admin panel running?", failed: "Could not send the request", refreshed: "Up to date ✓", notfresh: "Could not refresh; these are the older numbers.", stale: "The last refresh failed; these numbers may be old.",
-      week: "7 days", year: "12 months", this_week: "this week", today: "today", total: "Total", none: "None yet", hidden: "test and founder accounts left out", testmoney: "Stripe is in test mode: these amounts are not real money.",
+      week: "7 days", year: "12 months", this_week: "this week", today: "today", total: "Total", none: "None yet", hidden: "test and founder accounts left out", testmoney: "Stripe is in test mode. Test money is not real and is not added to revenue.", test_box: "Test money", test_sub: "not real money", test_balance: "Stripe test balance",
       homes: "Homeowner", pros: "Pro", newusers: "New sign-ups", active: "Active account", email_ok: "Email confirmed", phone_ok: "Phone confirmed", asking: "Posted a job", repeat: "Posted more than one", hired: "Hired a pro", lastweek: "last week",
       available: "Open to work", services: "Picked services", quoting: "Sent a quote", didjob: "Finished a job", verified: "Document approved", rating: "Average rating", docs: "Documents", steps: "How far they got",
       p_free: "Free", p_growth: "Silver", p_pro: "Platinum", paid_subs: "Paying subscribers", plan_split: "Plans", cancelling: "Will cancel", new_paid: "New paying", src_stripe: "By card", src_apple: "App Store", src_google: "Google Play", source: "Where they pay",
@@ -122,12 +122,15 @@
   // ---------- business report ----------
   const spanSeg = () => seg("data-hqp-span", span, [["d", T("week")], ["m", T("year")]]);
   const spanLabels = (d) => span === "d" ? d.days.map(k => ({short: dayLabel(k, {weekday: "short"}), long: dayLabel(k, {day: "numeric", month: "long"})})) : d.months.map(k => ({short: dayLabel(k + "-01", {month: "short"}), long: dayLabel(k + "-01", {month: "long", year: "numeric"})}));
-  const ser = (d, key) => (d.series[key] || {d: d.days.map(() => 0), m: d.months.map(() => 0)})[span];
+  // With a Stripe test key every amount that comes from Stripe is test money: it is shown in its own box, never as revenue.
+  const isTest = (d) => d.mode === "test", PAID = ["commission", "package", "collected"];
+  const months = (d, key) => sum((d.series[key] || {m: []}).m), real = (d, key) => isTest(d) ? 0 : months(d, key);
+  const ser = (d, key) => (!(isTest(d) && PAID.includes(key)) && d.series[key] || {d: d.days.map(() => 0), m: d.months.map(() => 0)})[span];
   const C$ = (v) => cash(v || 0, "CAD");
-  const money = (d) => d.mode === "test" ? `<p class="notice">${esc(T("testmoney"))}</p>` : "";
+  const money = (d) => isTest(d) ? `<p class="notice">${esc(T("testmoney"))}</p>` : "";
   const plusWeek = (n) => ({sub: `+${n} ${T("this_week")}`, up: n > 0});
   const paidSubs = (d) => d.subs ? (d.subs.plans.growth || 0) + (d.subs.plans.pro || 0) : 0;
-  const revYear = (d) => sum(d.series.commission ? d.series.commission.m : []) + sum(d.series.package ? d.series.package.m : []);
+  const revYear = (d) => real(d, "commission") + real(d, "package");
   const catName = (c) => L() === "tr" ? c.tr : c.en;
   const states = (o, hues) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({label: has("st_" + k) ? T("st_" + k) : k.replace(/_/g, " "), v, hue: hues || 1}));
   const flowRows = (f) => ["jobs", "quoted", "accepted", "booked", "done", "reviewed"].map(k => ({label: T("f_" + k), v: f[k], amount: f.amounts && C$(f.amounts[k])})); // a report made before 2026-12-24 has no amounts
@@ -162,9 +165,10 @@
         `<div class="hqp-two">${card(T("plan_split"), donut([["pro", 4], ["growth", 7], ["free", 0]].map(([k, hue]) => ({label: T("p_" + k), v: s.plans[k] || 0, hue})), T("plan_split")))}${card(T("source"), bars(src))}</div>`;
     },
     "rep-revenue"(d) {
-      const m = d.money || {}, p = m.pay && m.pay.all;
-      return head("revenue", refresh("report")) + money(d) + kpis([kpi(T("revenue"), C$(Math.round(revYear(d))), {sub: T("year")}), kpi(T("commission"), C$(sum((d.series.commission || {m: []}).m)), {sub: T("year")}), kpi(T("packages"), C$(sum((d.series.package || {m: []}).m)), {sub: T("net")}),
-        ...(p ? [kpi(T("collected"), C$(p.total), {sub: `${T("refunded")} ${C$(p.refunded)}`}), kpi(T("waiting"), m.pay.waiting)] : []), ...(m.balance ? [kpi(T("balance"), C$(m.balance.available))] : [])]) +
+      const m = d.money || {}, p = m.pay && m.pay.all, test = isTest(d);
+      return head("revenue", refresh("report")) + money(d) + kpis([kpi(T("revenue"), C$(Math.round(revYear(d))), {sub: T("year")}), kpi(T("commission"), C$(real(d, "commission")), {sub: T("year")}), kpi(T("packages"), C$(real(d, "package")), {sub: T("net")}),
+        ...(p ? [kpi(T("collected"), C$(test ? 0 : p.total), {sub: `${T("refunded")} ${C$(test ? 0 : p.refunded)}`}), kpi(T("waiting"), m.pay.waiting)] : []), ...(test ? [kpi(T("test_box"), C$(months(d, "commission") + months(d, "package")), {sub: T("test_sub"), cls: "test"})] : []),
+        ...(m.balance ? [kpi(T(test ? "test_balance" : "balance"), C$(m.balance.available), test ? {sub: T("test_sub"), cls: "test"} : {})] : [])]) +
         `<div class="hqp-two">${card(T("rev_by"), spanSeg() + chart(spanLabels(d), [{label: T("commission"), hue: 3, v: ser(d, "commission")}, {label: T("packages"), hue: 7, v: ser(d, "package")}], {stack: true, fmt: v => C$(v)}))}${card(T("col_by"), spanSeg() + chart(spanLabels(d), [{label: T("collected"), hue: 1, v: ser(d, "collected")}], {fmt: v => C$(v)}))}</div>`;
     },
     "rep-cats"(d) {
