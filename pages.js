@@ -12,12 +12,12 @@
   const PAGES = {
     report: ["report", "rep-home", "rep-pro", "rep-subs", "rep-revenue", "rep-cats", "rep-flow"],
     traffic: ["traffic", "trf-pages", "trf-places", "trf-tech", "trf-health"],
-    deploy: ["deploy", "dep-cloud", "dep-history"],
+    deploy: ["dep-cloud", "dep-pc", "dep-history"], // #deploy opens the first one
   };
   const S = {
     tr: {report: "Ticari Rapor", traffic: "Site Trafiği", deploy: "Deploy",
       "tab-report": "Özet", "tab-rep-home": "Homeowner", "tab-rep-pro": "Pro'lar", "tab-rep-subs": "Aboneler", "tab-rep-revenue": "Ciro", "tab-rep-cats": "Kategoriler", "tab-rep-flow": "Talep, teklif, iş",
-      "tab-traffic": "Ziyaretçi", "tab-trf-pages": "Sayfalar", "tab-trf-places": "Ülkeler", "tab-trf-tech": "Cihazlar", "tab-trf-health": "Hız ve hata", "tab-deploy": "Durum", "tab-dep-cloud": "GitHub'dan yayın", "tab-dep-history": "Geçmiş",
+      "tab-traffic": "Ziyaretçi", "tab-trf-pages": "Sayfalar", "tab-trf-places": "Ülkeler", "tab-trf-tech": "Cihazlar", "tab-trf-health": "Hız ve hata", "tab-dep-cloud": "GitHub'dan yayın", "tab-dep-pc": "Bilgisayardan yayın", "tab-dep-history": "Bilgisayar geçmişi",
       refresh: "Yenile", refreshing: "Yenileniyor…", updated: "Güncellendi", nodata: "Bilgisayardaki ajan bu sayfayı henüz göndermedi. Birkaç dakika sonra gelir.", offline: "Bilgisayar kapalı; son bilinen durum gösteriliyor.", nopick: "Bilgisayar cevap vermedi. Admin paneli açık mı?", failed: "İstek gönderilemedi", refreshed: "Güncel ✓", notfresh: "Yenilenemedi, eski rakamlar duruyor.", stale: "Son yenileme başarısız oldu; bu rakamlar eski olabilir.",
       week: "7 gün", year: "12 ay", this_week: "bu hafta", today: "bugün", total: "Toplam", none: "Henüz yok", hidden: "test ve kurucu hesabı sayılmıyor", testmoney: "Stripe test modunda: buradaki tutarlar gerçek para değil.",
       homes: "Homeowner", pros: "Pro", newusers: "Yeni kayıtlar", active: "Aktif hesap", email_ok: "E-postası onaylı", phone_ok: "Telefonu onaylı", asking: "Talep açan", repeat: "Birden çok talep açan", hired: "Pro tutan", lastweek: "geçen hafta",
@@ -37,7 +37,7 @@
       st_open: "Açık", st_quoted: "Teklif aldı", st_booked: "İşe dönüştü", st_cancelled: "İptal", st_completed: "Tamamlandı", st_confirmed: "Onaylı", st_in_progress: "Sürüyor", st_pending: "Bekliyor", st_expired: "Süresi doldu", st_approved: "Onaylı", st_rejected: "Reddedildi", st_disputed: "Anlaşmazlık", st_closed: "Kapandı", st_draft: "Taslak"},
     en: {report: "Business Report", traffic: "Site Traffic", deploy: "Deploy",
       "tab-report": "Summary", "tab-rep-home": "Homeowners", "tab-rep-pro": "Pros", "tab-rep-subs": "Subscribers", "tab-rep-revenue": "Revenue", "tab-rep-cats": "Categories", "tab-rep-flow": "Jobs and quotes",
-      "tab-traffic": "Visitors", "tab-trf-pages": "Pages", "tab-trf-places": "Countries", "tab-trf-tech": "Devices", "tab-trf-health": "Speed, errors", "tab-deploy": "Status", "tab-dep-cloud": "From GitHub", "tab-dep-history": "History",
+      "tab-traffic": "Visitors", "tab-trf-pages": "Pages", "tab-trf-places": "Countries", "tab-trf-tech": "Devices", "tab-trf-health": "Speed, errors", "tab-dep-cloud": "From GitHub", "tab-dep-pc": "From the computer", "tab-dep-history": "Computer history",
       refresh: "Refresh", refreshing: "Refreshing…", updated: "Updated", nodata: "The agent on the computer has not sent this page yet. It comes in a few minutes.", offline: "The computer is off; this is the last known state.", nopick: "The computer did not answer. Is the admin panel running?", failed: "Could not send the request", refreshed: "Up to date ✓", notfresh: "Could not refresh; these are the older numbers.", stale: "The last refresh failed; these numbers may be old.",
       week: "7 days", year: "12 months", this_week: "this week", today: "today", total: "Total", none: "None yet", hidden: "test and founder accounts left out", testmoney: "Stripe is in test mode: these amounts are not real money.",
       homes: "Homeowner", pros: "Pro", newusers: "New sign-ups", active: "Active account", email_ok: "Email confirmed", phone_ok: "Phone confirmed", asking: "Posted a job", repeat: "Posted more than one", hired: "Hired a pro", lastweek: "last week",
@@ -70,8 +70,8 @@
   const sum = (l) => l.reduce((a, b) => a + b, 0);
   // "#trf-places/TR" is the Turkey page inside "#trf-places".
   const plain = (id) => String(id || "").split("/")[0], sub = () => location.hash.slice(1).split("/")[1] || "";
-  const worldOf = (id) => Object.keys(PAGES).find(w => PAGES[w].includes(plain(id)));
-  const section = (w) => { const h = plain(location.hash.slice(1)); return PAGES[w].includes(h) ? h : w; };
+  const worldOf = (id) => Object.keys(PAGES).find(w => w === plain(id) || PAGES[w].includes(plain(id)));
+  const section = (w) => { const h = plain(location.hash.slice(1)); return PAGES[w].includes(h) ? h : PAGES[w][0]; };
   const dayLabel = (k, o) => new Date(k + "T12:00:00Z").toLocaleDateString(loc(), {timeZone: "UTC", ...o});
 
   // ---------- building blocks ----------
@@ -245,7 +245,7 @@
   const liveAt = (s) => [s.db, s.fn].filter(Boolean).sort().pop() || s.at;
   const stepText = (s) => flying(s.id) ? T("sending") : `${s.n != null ? s.n + " " : ""}${T("c_" + s.code)}`;
   const DEPLOY = {
-    deploy(d) {
+    "dep-pc"(d) {
       const n = (k) => d.steps.filter(s => stepState(s) === k).length, bad = n("fail"), warn = n("warn") + n("unknown"), busy = n("busy"), good = n("ok"), all = d.steps.length, C = 2 * Math.PI * 52; let at = 0;
       const arcs = [["ok", good], ["run", busy], ["warn", warn], ["fail", bad]].map(([k, v]) => { if (!v) return ""; const len = C * v / all, a = `<circle class="arc ${k}" cx="60" cy="60" r="52" stroke-dasharray="${Math.max(0, len - (v === all ? 0 : 3)).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}"/>`; at += len; return a; }).join("");
       const say = busy ? T("d_busy") : bad ? `${bad} ${T("d_fail")}` : warn ? `${warn} ${T("d_warn")}` : T("d_ok"), health = /green|ok/i.test(d.health || "");
@@ -404,25 +404,25 @@
   const badges = {
     report: (d) => ({count: d.flow ? `${(d.home || {}).total + (d.pro || {}).total || "…"}` : "…"}),
     traffic: (d) => { const s = d.sites.hijemba; return {count: s && s.ranges ? num(s.ranges.d7.uniqueVisitors, 0) : "…"}; },
-    deploy: (d) => { const bad = d.steps.filter(s => s.state === "fail").length; return {count: bad || `${d.steps.filter(s => s.state === "ok").length}/${d.steps.length}`, alarm: bad > 0, live: working()}; },
+    deploy: () => ({count: CLOUD.count(), alarm: CLOUD.failed(), live: CLOUD.running()}), // GitHub is the main way
   };
   const tabCount = {
     "rep-home": d => d.home && d.home.total, "rep-pro": d => d.pro && d.pro.total, "rep-subs": d => d.subs && paidSubs(d), "rep-revenue": d => C$(Math.round(revYear(d))), "rep-cats": d => d.cats && d.cats.filter(c => c.pros).length, "rep-flow": d => d.flow && d.flow.jobs, report: () => "▦",
     traffic: d => trf(d, r => num(r.uniqueVisitors, 0)), "trf-pages": d => trf(d, r => r.pages.length), "trf-places": d => { const v = (d.sites[site] || {}).visits; return v ? new Set(inRange(v, d).map(x => x.c)).size : trf(d, r => r.countries.length); }, "trf-tech": d => trf(d, r => `%${pct((r.devices.find(x => x[0] === "mobile") || [0, 0])[1], sum(r.devices.map(x => x[1])))}`), "trf-health": d => trf(d, r => r.lcpP75ms == null ? "–" : `${num(r.lcpP75ms / 1000, 1)}${T("sec")}`),
-    deploy: d => badges.deploy(d).count, "dep-cloud": () => CLOUD.count(), "dep-history": d => d.log.length,
+    "dep-pc": d => `${d.steps.filter(s => s.state === "ok").length}/${d.steps.length}`, "dep-cloud": () => CLOUD.count(), "dep-history": d => d.log.length,
   };
   const trf = (d, fn) => { const s = d.sites[site]; return s && s.ranges ? fn(s.ranges[range]) : "–"; };
 
   window.HQ_PAGES = {
     ids: Object.keys(PAGES), worldOf,
     title: (w) => T(w),
-    badge: (w) => data[w] ? badges[w](data[w]) : {count: "…"},
-    tabs: (w) => PAGES[w].map(id => { const c = data[w] ? tabCount[id](data[w]) : "…"; return {id, label: T("tab-" + id), count: c == null ? "–" : c}; }),
+    badge: (w) => data[w] || w === "deploy" ? badges[w](data[w]) : {count: "…"},
+    tabs: (w) => PAGES[w].map(id => { const c = data[w] || id === "dep-cloud" ? tabCount[id](data[w]) : "…"; return {id, label: T("tab-" + id), count: c == null ? "–" : c}; }),
     section,
     shell: (w) => `<div class="svc" id="${w}" data-hqp-root="${w}"></div>`,
     mount(c, w) { ctx = c; PEOPLE.use(c, () => { if (open === "report" && sub()) paint(); }); CLOUD.use(c, () => { if (onCloud()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
     // The numbers on the top buttons need one read of each summary after sign-in.
-    async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); schedule(); },
+    async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); if (ctx) await cloud(); schedule(); },
     shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (onCloud()) cloud().then(schedule); },
     reset() { gen++; CLOUD.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
     _test: {S, PAGES, VIEW, backup, newest, pull, send, data, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},

@@ -159,6 +159,7 @@
 
   window.HQ_DEPLOY = {
     view, running,
+    failed: () => STEPS.some(s => state(s).s === "fail"),
     use(c, paint) { ctx = c; repaintPage = paint; },
     load: async () => { await load(); if (sheetId) sheet(); },
     count: () => missing || !runs.backend || !runs.frontend ? "…" : `${STEPS.filter(s => state(s).s === "ok").length}/${STEPS.length}`,
