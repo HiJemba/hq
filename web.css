@@ -107,3 +107,20 @@ details.workmore>summary:after{content:" ▾"}details.workmore[open]>summary:aft
 @media(max-width:700px){.workcard .who{align-items:flex-start}}
 .md.clip>:first-child{margin-top:0}
 .check-cancelled{background:#fff0d1;color:var(--warn)}
+/* Projects and periodic work (Cem, 2026-12-25). */
+.pjnow{padding:.7rem .9rem;margin-bottom:1rem;border:1px solid var(--line);border-radius:12px;background:#F4FBFF}.pjnow.on{border-color:#12b886;background:#ebfbee}
+.pjnow p{margin:.2rem 0}.pjnow ul{list-style:none;margin:.4rem 0;padding:0;display:grid;gap:.35rem}.pjnow li{display:flex;gap:.5rem;align-items:baseline;overflow-wrap:anywhere}.pjnow .chip{flex:none}
+.pjgroup{border:1.5px solid var(--cyan);border-radius:16px;padding:.9rem;margin-bottom:1rem;background:#fafdff}.pjgroup .prcard:last-child{margin-bottom:0}
+.panel .pjhead h3{margin:0;font-size:1.1rem}.pjphase{margin:.3rem 0}.pjsum{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0 .8rem}
+.pjsteps{list-style:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.35rem;margin:.7rem 0;padding:0}
+.pjsteps li{padding-top:.35rem;border-top:5px solid #dde8ef;color:var(--muted);font-size:.74rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.pjsteps li.past{border-color:#8fd9bd}.pjsteps li.on{border-color:#087f5b;color:#087f5b;font-weight:800}
+.pjcrit{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;font-size:.86rem}.pjcrit progress{flex:1 1 140px;height:8px;accent-color:#087f5b}
+.pjlist{list-style:none;margin:.4rem 0;padding:0}.pjlist li{margin:.25rem 0}.pjlist li.done{color:var(--good)}
+.pjowners{list-style:none;margin:.7rem 0 0;padding:0}.pjowner{padding:.6rem 0;border-top:1px solid #e3f0f8}.pjowner p{margin:.35rem 0 0;overflow-wrap:anywhere}
+.pjwho{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}.pjcard details.workmore{margin:.35rem 0 0}
+.pjcomment{padding:.6rem .8rem;margin:.5rem 0;border:1px solid var(--line);border-radius:10px;background:#fff}
+.pjpack{margin-top:.7rem;padding:.6rem .8rem;border-radius:10px;background:var(--teal-lt)}.pjpack h4{margin:0 0 .2rem}.pjpack p{margin:0}
+.pjgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:.8rem;align-items:start;margin-top:.8rem}.pjgrid .prcard{margin:0}.pjjob p{margin:.6rem 0 0}.pjjob:has(details[open]){grid-column:1/-1}
+details.pjfin>summary{font:600 .88rem "Plus Jakarta Sans",sans-serif;color:var(--navy);padding:.6rem .8rem}.pjanswers{padding:0 .8rem .6rem}
+.textcount{display:block;color:var(--muted);font-weight:600}.textcount:empty{display:none}.textcount.over{color:var(--bad)}
