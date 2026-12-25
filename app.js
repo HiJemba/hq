@@ -180,7 +180,7 @@
         const rows = [];
         while (i < lines.length && isTable(lines[i])) rows.push(cells(lines[i++]));
         out.push(`<div class="table-wrap"><table><tr>${head.map(c => `<th>${mdInline(c)}</th>`).join("")}</tr>` +
-          rows.map(r => `<tr>${r.map(c => `<td>${mdInline(c)}</td>`).join("")}</tr>`).join("") + "</table></div>");
+          rows.map(r => `<tr>${r.map((c, k) => `<td data-label="${esc(String(head[k] || "").replace(/[*_`]/g, ""))}">${mdInline(c)}</td>`).join("")}</tr>`).join("") + "</table></div>");
         continue;
       }
       if (/^\s*>/.test(line)) {
@@ -682,6 +682,22 @@
     await gh(`repos/${REPORT_REPO}/issues/${number}/comments`, {method: "POST", body: {body: comment}}).catch(() => {});
   }
 
+  // Cem's decision or comment on a result report or a package: one comment on that order. Nothing else changes there.
+  // The text he read must still be the newest one, so an approval never covers something he has not seen.
+  async function sendFeedback({number, target, version, updated, label, ask, say, note}) {
+    if (!["approve", "change", "note"].includes(say) || !["result", "package"].includes(target)) throw new Error("bad_request");
+    const mark = `<!-- hq-${target} -->`;
+    const recent = await gh(`repos/${REPORT_REPO}/issues/${number}/comments?per_page=100&since=${encodeURIComponent(updated)}`);
+    const newest = recent.filter(c => String(c.body || "").includes(mark) && !String(c.body).includes("<!-- hq-decision:")).pop();
+    if (!newest || newest.id !== version || newest.updated_at !== updated)
+      throw new Error(lang === "tr" ? "Bu metin sen okurken güncellendi. Hiçbir şey gönderilmedi; yazdığın duruyor. Yenile'ye basıp yeni metne bak." : "This text was updated while you were reading. Nothing was sent; what you wrote is still here. Press Refresh and read the new text.");
+    const word = {approve: "Karar: Onaylandı", change: "Karar: Değişiklik istendi", note: "Yorum"}[say], quote = (s) => s.split("\n").map(l => "> " + l).join("\n");
+    const body = `<!-- hq-decision:${say}:${target} -->\n**${word}** · ${stamp()} · ${actor()} (HQ web paneli)\n\n**Konu:** ${label}` +
+      (say === "approve" && ask ? `\n\n**Onaylanan:**\n\n${quote(ask)}` : "") + (note ? `\n\n**${say === "note" ? "Metin" : "Yorum"}:**\n\n${note}` : "");
+    if (body.length > 65000) throw new Error(lang === "tr" ? "Metin çok uzun. Hiçbir şey gönderilmedi." : "The text is too long. Nothing was sent.");
+    await gh(`repos/${REPORT_REPO}/issues/${number}/comments`, {method: "POST", body: {body}});
+  }
+
   async function ensureBranch(branch) {
     try { await gh(`repos/${REPORT_REPO}/git/ref/heads/${branch}`); return; }
     catch (e) { if (e.status !== 404) throw e; }
@@ -1059,7 +1075,7 @@
   }
 
   let tab = null;  // id of the open tab
-  const tabOf = (id) => id.startsWith("agent-") ? "team" : id.startsWith("order-") || id === "open-work" || id === "finished-work" ? "projects" : id === "reports" ? "periodic" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : PAGES.worldOf(id) || id;
+  const tabOf = (id) => id.startsWith("agent-") ? "team" : id.startsWith("order-") || id.startsWith("report-") || id === "open-work" || id === "finished-work" ? "projects" : id === "reports" ? "periodic" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : PAGES.worldOf(id) || id;
   const hashId = () => location.hash.slice(1);
 
   function pages(d) {
@@ -1099,7 +1115,7 @@
 
   // A repaint must not lose what the person is writing or a button that is still working, on any tab:
   // those pieces of the old page are moved into the new one.
-  const FORM_KEYS = ["newOrder", "decision", "agentTask", "suggest", "recipients"];
+  const FORM_KEYS = ["newOrder", "decision", "agentTask", "suggest", "recipients", "feedback"];
   const pieceKey = (el) => el.matches("form") ? "form:" + FORM_KEYS.filter(k => k in el.dataset).map(k => `${k}=${el.dataset[k]}`).join()
     : el.dataset.card ? "card:" + el.dataset.card : "section:" + el.id;
   const changed = (el) => (el.type === "checkbox" || el.type === "radio") ? el.checked !== el.defaultChecked
@@ -1117,7 +1133,9 @@
     const reading = [...main.querySelectorAll("details[data-work][open]")].map(x => x.dataset.work);
     return () => {
       const fresh = new Map([...main.querySelectorAll("form, article[data-card], section[id]")].map(el => [pieceKey(el), el]));
-      kept.forEach(el => { const now = fresh.get(pieceKey(el)); if (now) now.replaceWith(el); });
+      kept.forEach(el => { const now = fresh.get(pieceKey(el)); if (!now) return;
+        if ("feedback" in el.dataset) Object.assign(el.dataset, {version: now.dataset.version, updated: now.dataset.updated, label: now.dataset.label, ask: now.dataset.ask});  // the text above it is new too
+        now.replaceWith(el); });
       boxes.forEach(([card, b]) => { const now = fresh.get("card:" + card), a = now && now.querySelector(":scope > .actions"); if (a) a.after(b); });
       errors.forEach(([key, m]) => { const now = fresh.get(key); if (now) now.appendChild(m); });
       reading.forEach(n => { const x = main.querySelector(`details[data-work="${n}"]`); if (x) x.open = true; });
@@ -1134,7 +1152,7 @@
   const people = (path, body) => fetch("https://www.hijemba.com/api/hq/people" + path, {method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, key: token})});
   const servicesContext = {gh, people, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => paintTabs()};
 
-  PROJECTS.use({gh, repo: REPORT_REPO, esc, md, mdInline, link, excerpt, labelsOf, lang: () => lang, agents: AGENT_IDS, role: roleOf, fmtDate, readAt: () => updatedAt, orderText: (issue) => workSummary(issue).text});
+  PROJECTS.use({gh, repo: REPORT_REPO, esc, md, mdInline, link, excerpt, labelsOf, lang: () => lang, agents: AGENT_IDS, role: roleOf, fmtDate, readAt: () => updatedAt, orderText: (issue) => workSummary(issue).text, viewer, suggestForm, suggestionHtml});
 
   function render() {
     const d = data, restore = keepPieces(), ids = tabList(d).map(x => x.id), first = !tab;
@@ -1333,6 +1351,14 @@
       if (outcome === "answer" && !note) { inlineError(el, lang === "tr" ? "Sadece yanıtlamak için bir not yaz." : "Write a note to answer."); return; }
       await busy(el, () => decide(Number(form.dataset.decision), outcome, note), lang === "tr" ? "Karar kaydedildi ✓" : "Decision saved ✓",
         () => finishCard(el, {outcome, note: note.slice(0, 600), decided_at: stamp(), decided_by: actor()}));
+      return;
+    }
+    if (!viewer() && el.matches("form[data-feedback] button[data-say]")) {
+      const form = el.closest("form"), say = el.dataset.say, note = form.note.value.trim(), [number, target] = form.dataset.feedback.split(":");
+      if (say !== "approve" && !note) { inlineError(el, lang === "tr" ? "Önce ne istediğini yaz." : "Write what you want first."); form.note.focus(); return; }
+      form.querySelectorAll(".inlinemsg").forEach(x => x.remove());
+      await busy(el, () => sendFeedback({number: Number(number), target, version: Number(form.dataset.version), updated: form.dataset.updated, label: form.dataset.label, ask: form.dataset.ask, say, note}),
+        lang === "tr" ? "Kaydedildi ✓" : "Saved ✓");
       return;
     }
     if (el.matches("form[data-suggest] button[data-vote]")) {

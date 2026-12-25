@@ -163,3 +163,17 @@ button.pjbox{cursor:pointer}button.pjbox[aria-expanded=true]{outline:3px solid v
   /* Parts run side by side, so on a phone only the group has an arrow in and an arrow out. */
   .pjlane:not(:last-child)>.pjarrow:last-child,.pjlane:not(:first-child)>.pjarrow:first-child{display:none}
 }
+/* Result report: readable text, one fold per package, decision form right below (Cem, 2026-12-25). */
+.pjgo{margin:0 0 .7rem;min-height:44px}.panel details.pjrep{margin:.7rem 0 0;border:1.5px solid var(--line);border-radius:12px;background:#fff}.panel details.pjrep[open]{border-color:var(--cyan)}
+.pjrep{scroll-margin-top:150px}.pjrep>summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 1rem;padding:.8rem .9rem;list-style:none;cursor:pointer;font:400 .9rem Inter,sans-serif;color:var(--ink)}
+.pjrep>summary::-webkit-details-marker{display:none}.pjrep>summary>span:first-child{flex:1 1 220px;min-width:0}.pjrep>summary small{display:block;color:var(--muted)}.pjrep>summary b{color:var(--navy);font-size:1rem;overflow-wrap:anywhere}
+.pjrep>summary:after{content:"▾";color:var(--blue);font-weight:800}.pjrep[open]>summary:after{content:"▴"}
+.pjread{padding:.2rem .9rem .9rem;border-top:1px solid var(--line)}.pjread>.md{max-width:820px;font-size:1rem;line-height:1.6;overflow-wrap:anywhere}.pjread blockquote,.pjsay blockquote{margin:.5rem 0;padding:.6rem .9rem;border-left:4px solid var(--cyan);background:#F4FBFF;border-radius:0 8px 8px 0}
+.pjsay{margin-top:1.2rem;padding:.9rem;border:1.5px solid #f2b600;border-radius:12px;background:#fffcf2;scroll-margin-top:150px}.pjsay h4{margin:0 0 .4rem;font-size:1.05rem}.pjsay textarea{width:100%;font:inherit;font-size:1rem}.pjdec p{margin:.3rem 0}
+@media(max-width:700px){
+  .pjrep,.pjsay{scroll-margin-top:180px}.panel details.pjdetail{padding:0 .5rem .6rem}.pjread{padding:.2rem .6rem .6rem}.pjsay{padding:.7rem}.pjsay .actions{display:grid;gap:.5rem}
+  /* Tables become cards: every cell under its column's name, no sideways scrolling. */
+  .pjread .table-wrap{overflow:visible;border:0}.pjread table,.pjread tbody,.pjread tr,.pjread td{display:block;width:100%;min-width:0}.pjread tr:first-child{display:none}
+  .pjread tr{margin:.6rem 0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}.pjread td{border:0;border-top:1px solid #e3f0f8;padding:.45rem .7rem}.pjread td:first-child{border-top:0;background:#F4FBFF}.pjread td:empty{display:none}
+  .pjread td:before{content:attr(data-label);display:block;color:var(--muted);font-size:.75rem;font-weight:700}
+}
