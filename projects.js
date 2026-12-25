@@ -324,10 +324,10 @@
 
   // ---------- result report ----------
   // What can be decided on: the combined report first, then each package. A decision counts only for the version it was
-  // written under: a newer report or package waits for a new one.
+  // written under: a newer or edited report or package waits for a new one.
   function reportItems(orders) {
     const of = (o, c, target) => {
-      const mine = o.all.filter(x => x.kind === "decision" && (x.target || "package") === target), last = mine.filter(x => x.outcome !== "note" && x.at >= c.at).pop() || null;
+      const mine = o.all.filter(x => x.kind === "decision" && (x.target || "package") === target), last = mine.filter(x => x.outcome !== "note" && x.at >= c.updated).pop() || null;
       const [text, tech] = c.text.split(/^#+\s*Technical details[^\n]*$/im), ask = /^#+[^\n]*gereken[^\n]*onay[^\n]*\n+((?:\s*>[^\n]*\n?)+)/im.exec(c.text);
       return {o, c, target, mine, last, text: text.trim(), tech: (tech || "").trim(), ask: ask ? ask[1].split("\n").map(l => l.replace(/^\s*>\s?/, "").trim()).filter(Boolean).join(" ") : ""};
     };
@@ -339,7 +339,7 @@
     }
     packs.sort((a, b) => (a.no || 99) - (b.no || 99));
     // With packages to decide on, the combined report takes text only: one button must never approve them all at once.
-    const replied = packs.length > 0 && reports.some(x => x.mine.some(m => m.at >= x.c.at));
+    const replied = packs.length > 0 && reports.some(x => x.mine.some(m => m.at >= x.c.updated));
     return [...reports.map(x => ({...x, textOnly: packs.length > 0})), ...packs.map(x => ({...x, replied}))];
   }
   const OUTCOME_LAMP = {approve: "ok", change: "bad"};
