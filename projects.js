@@ -6,6 +6,9 @@
  * (<!-- hq-progress:X -->, <!-- hq-package -->, <!-- hq-dispatch -->, <!-- hq-limit:X -->). Nothing here writes.
  * Layout (Cem, 2026-12-25): one list row per project (state, percentage, owner, time); an open row draws the flow from
  * left to right: project -> parts -> hand-overs -> merge -> result. A box opens its full details under the flow.
+ * Result report (Cem, 2026-12-25): the result box opens NEXUS's report (<!-- hq-result --> on the main order) and every
+ * package (<!-- hq-package -->), each with Cem's own records (<!-- hq-decision:approve|change|note:result|package -->)
+ * and a form for a new one. app.js posts it as a comment on the same order.
  * Periodic work: the fixed weekly timetable, who runs when and what they do. Times are Vancouver time.
  */
 (() => {
@@ -22,6 +25,7 @@
       today: "Bugün", tomorrow: "Yarın", when: "Ne zaman", does: "Ne yapıyor", next_run: "Sıradaki", last_report: "Son rapor", never: "Henüz rapor yok", hourly: "Her saat :53", every: "Her", weekdays: "Hafta içi her gün", dispatcher: "Görev dağıtıcı", dispatcher_role: "Otomatik başlatıcı", meeting: "Toplantı notu", meeting_role: "NEXUS hazırlar", run_now: "Çalışıyor",
       col_project: "Proje", col_state: "Durum", col_progress: "İlerleme", col_owner: "Sorumlu", col_time: "Süre", col_job: "İş", col_period: "Periyot", col_next: "Kalan süre", in_time: "sonra", elapsed: "geçti", took: "sürdü", started: "Başladı", spent: "Geçen süre", left: "Kalan süre", left_none: "tahmin için veri yok", next_start: "Sıradaki başlatma turu", completed: "tamamlandı", no_number: "sayısal veri yok",
       part: "Bölüm", extra: "Ek bölüm", own_part: "Ana iş emri", own_part_text: "Ana iş emrindeki görevler", task: "Görev", handed: "Başka ajana aktarıldı", merging: "Birleştirme", merge_text: "Teslim edilen bölümler tek pakette toplanır.", parts_in: "bölüm geldi", result: "Sonuç", res_none: "Henüz hazır değil", res_ready: "Hazır, senin kontrolünü bekliyor", res_text: "Birleştirme bitince hazırlanan paket burada görünür.", merge_running: "Birleştiriliyor", merge_wait: "Sırasını bekliyor", merge_far: "Bölümler bekleniyor", merge_done: "Birleştirildi", no_split: "Görev dağılımı bekleniyor", details: "Ayrıntılar", close: "Kapat", parts: "bölüm", to_nexus: "NEXUS'a aktarıldı",
+      rep_open: "Sonuç raporunu aç", rep_title: "Sonuç raporu", rep_hint: "Bir başlığa dokun, oku; kararını ve yorumunu hemen altına yaz. Her onay yalnızca kendi başlığı için geçerlidir.", rep_go: "Karar ve yorum alanına git", rep_tech: "Teknik ayrıntılar", rep_ask: "Onaylarsan şunu onaylamış olursun", rep_yours: "Yorumun ve kararın", rep_ph: "Yorumunu ya da kararını buraya yaz. Yalnızca onaylayacaksan boş bırakabilirsin.", rep_approve: "Onayla", rep_change: "Değişiklik istiyorum", rep_note: "Yalnızca yorum gönder", rep_send: "Gönder", replied: "Cevabın gönderildi", rep_see: "Raporun altındaki cevabına bakılacak", rep_all_ph: "Genel yorumunu ya da bütün kararlarını buraya yaz. Örnek: Karar 1: evet. Karar 3: SMS kalsın, gerisi olsun.", package: "Paket", rep_wait: "Kararını bekliyor", rep_old: "Rapor bu karardan sonra güncellendi.", decided: "karar verildi", d_approve: "Onaylandı", d_change: "Değişiklik istendi", d_note: "Yorum", res_decided: "Kararların kaydedildi",
       leg_run: "çalışıyor", leg_wait: "bekliyor", leg_done: "tamam", leg_bad: "takıldı ya da durdu", leg_off: "sırası gelmedi", flow_hint: "Ayrıntı için kutuya dokun.", pct_hint: "Yüzde, teslim edilen \"Bitti\" ölçütlerinden ve birleştirme adımından hesaplanır.", waiting: "Bekliyor"},
     en: {projects: "Projects", periodic: "Periodic Work", projects_sub: "Your work orders: their stage, who does what, and what came back.", periodic_sub: "Work that runs by itself on a fixed day and time. Times are Vancouver time and can shift by a few minutes.",
       now: "Working now", now_none: "No agent is working right now.", next_round: "Next start round for agents with a task", own_work: "own periodic work", read_at: "Read from GitHub", reload: "Refresh", halted_all: "Emergency stop is on; no agent is started.",
@@ -33,6 +37,7 @@
       today: "Today", tomorrow: "Tomorrow", when: "When", does: "What it does", next_run: "Next", last_report: "Last report", never: "No report yet", hourly: "Hourly at :53", every: "Every", weekdays: "Every weekday", dispatcher: "Task dispatcher", dispatcher_role: "Automatic starter", meeting: "Meeting notes", meeting_role: "Prepared by NEXUS", run_now: "Working",
       col_project: "Project", col_state: "Status", col_progress: "Progress", col_owner: "Owner", col_time: "Time", col_job: "Job", col_period: "Schedule", col_next: "Time left", in_time: "left", elapsed: "so far", took: "taken", started: "Started", spent: "Time spent", left: "Time left", left_none: "no data for an estimate", next_start: "Next start round", completed: "complete", no_number: "no numbers yet",
       part: "Part", extra: "Extra part", own_part: "Main order", own_part_text: "Tasks in the main order", task: "Task", handed: "Handed to another agent", merging: "Merging", merge_text: "Delivered parts are put together in one package.", parts_in: "parts arrived", result: "Result", res_none: "Not ready yet", res_ready: "Ready, waiting for your check", res_text: "The finished package appears here once merging is done.", merge_running: "Merging now", merge_wait: "Waiting for its turn", merge_far: "Waiting for the parts", merge_done: "Merged", no_split: "Waiting for the assignment", details: "Details", close: "Close", parts: "parts", to_nexus: "Handed to NEXUS",
+      rep_open: "Open the result report", rep_title: "Result report", rep_hint: "Tap a heading to read it; write your decision and comment right below it. Each approval covers its own heading only.", rep_go: "Go to decision and comment", rep_tech: "Technical details", rep_ask: "By approving you approve this", rep_yours: "Your comment and decision", rep_ph: "Write your comment or decision here. You may leave it empty if you only approve.", rep_approve: "Approve", rep_change: "I want changes", rep_note: "Send comment only", rep_send: "Send", replied: "Your answer was sent", rep_see: "See your answer under the report", rep_all_ph: "Write your general comment or all your decisions here. Example: Decision 1: yes. Decision 3: leave SMS out, do the rest.", package: "Package", rep_wait: "Waiting for your decision", rep_old: "The report was updated after this decision.", decided: "decided", d_approve: "Approved", d_change: "Changes requested", d_note: "Comment", res_decided: "Your decisions are saved",
       leg_run: "working", leg_wait: "waiting", leg_done: "done", leg_bad: "stuck or stopped", leg_off: "not reached yet", flow_hint: "Tap a box for details.", pct_hint: "The percentage counts the delivered \"done\" criteria and the merge step.", waiting: "Waiting"},
   };
   // Days: 0 = Sunday. Same times as agent_roster.ROSTER (tests/test_web_projects.py keeps them in step).
@@ -68,11 +73,13 @@
   // The agents' marker lines are dropped here; everything shown is still HTML-escaped by md().
   // One comment: who wrote it (agents all post through one account, so the first line tells) and what it is.
   function parseComment(c) {
-    const body = String(c.body || ""), mark = /<!--\s*hq-(progress|limit|dispatch|package|claim)(?::([A-Z]+))?\s*-->/.exec(body);
+    const body = String(c.body || ""), mark = /<!--\s*hq-(progress|limit|dispatch|package|claim|result|decision)(?::([A-Za-z]+))?(?::([a-z]+))?\s*-->/.exec(body);
     const text = body.split("\n").filter(l => !(l.trim().startsWith("<!--") && l.trim().endsWith("-->"))).join("\n").replace(/\n-{3,}\s*\n_Generated by \[Claude Code\][^\n]*\s*$/, "").trim(), first = text.split("\n").find(l => l.trim()) || "";
     const signed = /^\s*(#+\s|\*\*)/.test(first) ? named(first)[0] : null;
     const kind = mark ? mark[1] : "note";
-    const agent = mark && mark[2] ? mark[2] : kind === "dispatch" ? named(first)[0] || null : kind === "package" ? "NEXUS" : signed || null;
+    // Cem's own record: never an agent's answer, whatever names it mentions.
+    if (kind === "decision") return {id: c.id, kind, agent: null, outcome: mark[2], target: mark[3], text, first, at: c.created_at, updated: c.updated_at || c.created_at, url: c.html_url};
+    const agent = mark && mark[2] ? mark[2] : kind === "dispatch" ? named(first)[0] || null : kind === "package" || kind === "result" ? "NEXUS" : signed || null;
     return {id: c.id, kind, agent, text, first, at: c.created_at, updated: c.updated_at || c.created_at, url: c.html_url};
   }
 
@@ -120,7 +127,8 @@
     const stage = closed ? 5 : ready ? 4 : specialists.length ? 2 : owners.some(o => o.agent !== "NEXUS") ? 3 : 1;
     const shown = new Set(owners.flatMap(o => o.comments));
     const pack = all.filter(c => c.kind === "package").pop() || null;
-    return {issue, number: issue.number, closed, cancelled, unread: comments === null, stage, owners, planned, criteria, pack, all,
+    const report = all.filter(c => c.kind === "result").pop() || null;
+    return {issue, number: issue.number, report, closed, cancelled, unread: comments === null, stage, owners, planned, criteria, pack, all,
             notes: all.filter(c => (c.kind === "note" || c.kind === "progress") && !shown.has(c) && c !== pack)};
   }
 
@@ -312,7 +320,45 @@
   }
 
   // One panel under the flow per box; the box's button opens it (see the click handler below).
-  const panel = (key, title, html) => `<details class="pjdetail" data-work="${E(key)}"><summary>${E(title)} · ${E(T("close"))} ✕</summary>${html}</details>`;
+  const panel = (key, title, html, anchor) => `<details class="pjdetail"${anchor ? ` id="${E(anchor)}"` : ""} data-work="${E(key)}"><summary>${E(title)} · ${E(T("close"))} ✕</summary>${html}</details>`;
+
+  // ---------- result report ----------
+  // What can be decided on: the combined report first, then each package. A decision counts only for the version it was
+  // written under: a newer report or package waits for a new one.
+  function reportItems(orders) {
+    const of = (o, c, target) => {
+      const mine = o.all.filter(x => x.kind === "decision" && (x.target || "package") === target), last = mine.filter(x => x.outcome !== "note" && x.at >= c.at).pop() || null;
+      const [text, tech] = c.text.split(/^#+\s*Technical details[^\n]*$/im), ask = /^#+[^\n]*gereken[^\n]*onay[^\n]*\n+((?:\s*>[^\n]*\n?)+)/im.exec(c.text);
+      return {o, c, target, mine, last, text: text.trim(), tech: (tech || "").trim(), ask: ask ? ask[1].split("\n").map(l => l.replace(/^\s*>\s?/, "").trim()).filter(Boolean).join(" ") : ""};
+    };
+    const reports = orders.filter(o => o.report).map(o => of(o, o.report, "result")), packs = orders.filter(o => o.pack).map(o => of(o, o.pack, "package"));
+    // The report numbers the packages itself ("## Paket 1 … issues/281"): same numbers and order here.
+    for (const part of reports.flatMap(x => x.text.split(/^#+\s+(?=Paket \d)/m).slice(1))) {
+      const [, no, name] = /^Paket (\d+)[ \t]*:?[ \t]*([^\n]*)/.exec(part), at = /\/issues\/(\d+)/.exec(part), x = at && packs.find(k => k.o.number === Number(at[1]));
+      if (x && !x.no) { x.no = Number(no); x.name = name.replace(/[*_`]/g, "").trim(); }
+    }
+    packs.sort((a, b) => (a.no || 99) - (b.no || 99));
+    // With packages to decide on, the combined report takes text only: one button must never approve them all at once.
+    const replied = packs.length > 0 && reports.some(x => x.mine.some(m => m.at >= x.c.at));
+    return [...reports.map(x => ({...x, textOnly: packs.length > 0})), ...packs.map(x => ({...x, replied}))];
+  }
+  const OUTCOME_LAMP = {approve: "ok", change: "bad"};
+  const verdict = (x) => x.last ? lamp(OUTCOME_LAMP[x.last.outcome] || "wait", T("d_" + (x.last.outcome === "approve" ? "approve" : "change"))) : x.replied ? lamp("off", T("rep_see")) : lamp("wait", T("rep_wait"));
+
+  function reportItem(id, p, x) {
+    const key = `${id}-${x.o.number}-${x.target}`, about = x.target === "result" ? T("rep_title") : x.no ? `${T("package")} ${x.no}` : x.o === p.root ? T("own_part") : x.o.part && x.o.part !== 99 ? `${T("part")} ${x.o.part}` : T("task");
+    const title = x.target === "result" ? projectName(p.code || shortTitle(x.o.issue), p.root) : x.name ? x.name : /^#/.test(x.text) ? x.text.split("\n")[0].replace(/^#+\s*/, "").replace(/^NİHAİ ÖNERİ:\s*/, "").replace(/[*_`]/g, "") : shortTitle(x.o.issue);
+    const body = /^#/.test(x.text) ? x.text.replace(/^[^\n]*\n*/, "") : x.text;
+    const records = x.mine.map(d => `<div class="pjcomment pjdec">${ctx.md(d.text)}${d.outcome !== "note" && d.at >= x.c.at && x.c.updated > d.at ? `<p class="muted">${E(T("rep_old"))}</p>` : ""}</div>`).join("");
+    const label = x.target === "result" ? T("rep_title") : `${x.no ? `${T("package")} ${x.no} · ` : ""}#${x.o.number} · ${title}`, suggest = `${x.target}:${x.o.number}`;
+    const form = ctx.viewer() ? ctx.suggestForm(suggest, label) :
+      `<form class="decisionform" data-feedback="${E(`${x.o.number}:${x.target}`)}" data-version="${Number(x.c.id)}" data-updated="${E(x.c.updated)}" data-label="${E(label)}" data-ask="${E(x.ask)}">` +
+      `<textarea name="note" rows="4" data-max="50000" placeholder="${E(T(x.textOnly ? "rep_all_ph" : "rep_ph"))}" aria-label="${E(T("rep_yours"))}"></textarea><div class="actions">${x.textOnly ? `<button class="primary" type="button" data-say="note">${E(T("rep_send"))}</button>` : `<button class="primary" type="button" data-say="approve">${E(T("rep_approve"))}</button>` +
+      `<button class="danger" type="button" data-say="change">${E(T("rep_change"))}</button><button class="ghost" type="button" data-say="note">${E(T("rep_note"))}</button>`}</div></form>`;
+    return `<details class="pjrep" data-work="${E(key)}"><summary><span><small>${E(about)} · #${x.o.number}</small><b>${E(title)}</b></span>${x.textOnly ? "" : verdict(x)}</summary><div class="pjread">` +
+      `<p><button type="button" class="ghost" data-jump>${E(T("rep_go"))} ↓</button></p><div class="md">${ctx.md(body)}</div>${x.tech ? fold(key + "-tech", T("rep_tech"), `<div class="md">${ctx.md(x.tech)}</div>`) : ""}` +
+      `<div class="pjsay"><h4>${E(T("rep_yours"))}</h4>${x.ask ? `<p class="muted">${E(T("rep_ask"))}:</p><blockquote>${ctx.mdInline(x.ask)}</blockquote>` : ""}${records}${ctx.suggestionHtml(suggest)}${form}</div></div></details>`;
+  }
 
   function projectHtml(p) {
     const orders = [p.root, ...p.parts].filter(Boolean), open = orders.filter(o => !o.closed), id = "p-" + p.key.replace("#", "n"), key = (o) => `${id}-${o.number}`;
@@ -321,7 +367,8 @@
     const name = single ? shortTitle(main.issue) : projectName(p.code, p.root), ph = p.root ? phasesOf(p.root) : {phases: [], current: null}, cur = ph.phases.find(x => x.n === ph.current);
     const merges = !single || people(main).length > 1 || main.planned.length > 1 || nexus.length > 0 || !!main.pack, pct = percent(orders, merges);
     const ready = open.length > 0 && open.every(o => o.stage >= 4), stage = Math.min(...open.map(o => o.stage)), busy = new Set(owners.filter(x => x.state === "running").map(x => x.agent)), bad = owners.find(x => x.state === "limit" || x.state === "stopped");
-    const badges = (busy.size ? lamp("run", `${busy.size} ${T("agents")} ${T("working")}`) : "") + (bad ? lamp("bad", T("st_" + bad.state)) : "") + (ready ? lamp("ok", T("s4")) : busy.size || bad ? "" : lamp("wait", `${T("s" + stage)} · ${T("waiting")}`));
+    const items = reportItems(orders.filter(o => !o.cancelled)), asked = items.filter(x => !x.textOnly), settled = asked.filter(x => x.last).length, decidedText = `${settled}/${asked.length} ${T("decided")}`, allSettled = asked.length > 0 && settled === asked.length, replied = !allSettled && items.some(x => x.replied);
+    const badges = (busy.size ? lamp("run", `${busy.size} ${T("agents")} ${T("working")}`) : "") + (bad ? lamp("bad", T("st_" + bad.state)) : "") + (ready ? (allSettled || replied ? lamp("ok", T(replied ? "replied" : "res_decided")) : lamp("wait", T("res_ready"))) : busy.size || bad ? "" : lamp("wait", `${T("s" + stage)} · ${T("waiting")}`));
     const start = Math.min(...orders.map(o => Date.parse(o.issue.created_at))), time = span(Date.now() - start);
 
     // The main order is a box of its own only when agents work directly on it.
@@ -330,13 +377,13 @@
       : single ? lane(o, key(o), T("task"), preview(ctx.orderText(o.issue), 110) || shortTitle(o.issue)) : lane(o, key(o), o.part === 99 ? T("extra") : `${T("part")} ${o.part}`, shortTitle(o.issue)));
     const counted = live.filter(o => !o.cancelled), arrived = counted.filter(o => o.stage >= 3).length, state = boxState(nexus);
     const merge = ready ? ["ok", "merge_done"] : state === "running" && arrived === counted.length ? ["run", "merge_running"] : ["limit", "stopped"].includes(state) ? ["bad", "st_" + state] : counted.length && arrived === counted.length ? ["wait", "merge_wait"] : ["off", "merge_far"];
-    const packs = orders.filter(o => o.pack), mergeKey = id + "-merge", resultKey = id + "-result";
+    const mergeKey = id + "-merge", resultKey = id + "-result";
     const flow = `<div class="pjflow${lanes.length > 1 ? " many" : ""}"><div class="pjcol">${box(key(main), busy.size ? "run" : ready ? "ok" : "wait", T("col_project"), name, `<span class="pjagent"><em>${E(lead)}</em></span>`)}</div>` +
       `<div class="pjlanes">${lanes.join("") || `<div class="pjlane">${arrow(false)}<span class="pjbox off"><small>${E(T("s1"))}</small><b>${E(T("no_split"))}</b></span>${arrow(false)}</div>`}</div>` +
       (merges ? `<div class="pjcol">${box(mergeKey, merge[0], T("merging"), "NEXUS", lamp(merge[0], T(merge[1])) + (counted.length ? `<span class="pjnum">${arrived}/${counted.length} ${E(T("parts_in"))}</span>` : ""))}${arrow(ready)}</div>` : "") +
-      `<div class="pjcol">${box(resultKey, ready ? "wait" : "off", T("result"), T(ready ? "res_ready" : "res_none"), "")}</div></div>`;
+      `<div class="pjcol">${box(resultKey, allSettled || replied ? "ok" : ready || items.length ? "wait" : "off", T("result"), T(replied ? "replied" : ready && allSettled ? "res_decided" : ready ? "res_ready" : items.length ? "rep_title" : "res_none"), items.length ? `<span class="pjnum">${E(decidedText)}</span>` : "")}</div></div>`;
     const mergeHtml = `<p>${E(T("merge_text"))}</p><ul class="pjlist">${counted.map(o => `<li class="${o.stage >= 3 ? "done" : ""}">${o.stage >= 3 ? "✓" : "○"} <a href="#order-${o.number}">${E(o === p.root ? T("own_part") : o.part && o.part !== 99 ? `${T("part")} ${o.part}` : shortTitle(o.issue))}</a>: ${E(T(o.stage >= 4 ? "merge_done" : o.stage === 3 ? "to_nexus" : "s" + o.stage))}</li>`).join("")}</ul>`;
-    const resultHtml = packs.length ? packs.map(o => commentHtml(o.pack)).join("") : `<p>${E(T("res_text"))}</p>`;
+    const resultHtml = items.length ? `<p class="muted">${E(T("rep_hint"))}</p>${items.map(x => reportItem(id, p, x)).join("")}` : `<p>${E(T("res_text"))}</p>`;
     const crit = orders.filter(o => !o.cancelled).flatMap(o => o.criteria), facts = [
       pct === null ? "" : `<strong>%${pct}</strong> ${E(T("completed"))}`, crit.length ? `<strong>${crit.filter(c => c.done).length}/${crit.length}</strong> ${E(T("crit_short"))}` : "",
       single ? "" : `<strong>${live.length}</strong> ${E(T("parts"))}`, `<strong>${new Set(orders.flatMap(people).map(x => x.agent)).size}</strong> ${E(T("agents"))}, <strong>${busy.size}</strong> ${E(T("working"))}`,
@@ -345,10 +392,10 @@
 
     return `<details class="pjrow" data-work="${E(id)}"><summary><span class="pjname"><b>${E(name)}</b>${ph.current ? `<small>${E(T("phase"))} ${ph.current}${ph.phases.length ? `/${ph.phases.length}` : ""}${cur ? `: ${E(cur.text)}` : ""}</small>` : single ? `<small>#${main.number}</small>` : ""}</span>` +
       `<span class="pjcell" data-label="${E(T("col_state"))}">${badges}</span><span class="pjcell pjpct" data-label="${E(T("col_progress"))}">${bar(pct)}</span><span class="pjcell" data-label="${E(T("col_owner"))}"><em>${E(lead)}</em></span><span class="pjcell" data-label="${E(T("col_time"))}">${time ? `${E(time)} ${E(T("elapsed"))}` : "–"}</span></summary>` +
-      `<div class="pjopen"><ul class="pjfacts">${facts.map(x => `<li>${x}</li>`).join("")}</ul>` +
+      `<div class="pjopen">${items.length ? `<p><button type="button" class="primary pjgo" data-open="${E(resultKey)}">${E(T("rep_open"))} · ${E(decidedText)}</button></p>` : ""}<ul class="pjfacts">${facts.map(x => `<li>${x}</li>`).join("")}</ul>` +
       (ph.phases.length > 1 ? `<ol class="pjsteps phases" aria-label="${E(T("phases"))}">${ph.phases.map(x => `<li class="${x.n < ph.current ? "past" : x.n === ph.current ? "on" : ""}" title="${E(x.text)}"><span>${E(T("phase"))} ${x.n}</span></li>`).join("")}</ol>` : "") +
       flow + `<p class="pjlegend">${lamp("run", T("leg_run"))}${lamp("wait", T("leg_wait"))}${lamp("ok", T("leg_done"))}${lamp("bad", T("leg_bad"))}${lamp("off", T("leg_off"))}<span>${E(T("flow_hint"))} ${E(T("pct_hint"))}</span></p>` +
-      orders.map(o => panel(key(o), single ? T("details") : partName(o), orderCard(o, !single))).join("") + (merges ? panel(mergeKey, T("merging"), mergeHtml) : "") + panel(resultKey, T("result"), resultHtml) + "</div></details>";
+      orders.map(o => panel(key(o), single ? T("details") : partName(o), orderCard(o, !single))).join("") + (merges ? panel(mergeKey, T("merging"), mergeHtml) : "") + panel(resultKey, items.length ? T("rep_title") : T("result"), resultHtml, `report-${p.code || main.number}`) + "</div></details>";
   }
   const head = (keys, cls) => `<div class="pjhead ${cls}" aria-hidden="true">${keys.map(k => `<span>${E(T(k))}</span>`).join("")}</div>`;
 
@@ -376,7 +423,8 @@
 
   // A box opens its panel under the flow, one at a time; aria-expanded also follows a repaint that reopens a panel.
   document.addEventListener("click", (ev) => {
-    const b = ev.target.closest && ev.target.closest(".pjbox[data-open]"), shut = ev.target.closest && ev.target.closest(".pjdetail > summary");
+    const b = ev.target.closest && ev.target.closest("button[data-open]"), jump = ev.target.closest && ev.target.closest("button[data-jump]"), shut = ev.target.closest && ev.target.closest(".pjdetail > summary");
+    if (jump) jump.closest(".pjread").querySelector(".pjsay").scrollIntoView({block: "start"});
     if (shut) {  // closing a panel goes back to its box
       const from = [...shut.closest(".pjopen").querySelectorAll(".pjbox[data-open]")].reverse().find(x => x.dataset.open === shut.parentElement.dataset.work);
       if (from) from.scrollIntoView({block: "center"});
@@ -405,6 +453,6 @@
 
   window.HQ_PROJECTS = {
     use: (c) => { ctx = c; }, collect, stillRunning, count, projects, periodic, jobs: JOBS.length, title: (id) => T(id),
-    _test: {S, JOBS, parseComment, criteriaOf, readOrder, phasesOf, group, projectName, nextRun, nextStep, isOrder, percent, span},
+    _test: {S, JOBS, parseComment, criteriaOf, readOrder, phasesOf, group, projectName, nextRun, nextStep, isOrder, percent, span, reportItems},
   };
 })();
