@@ -9,11 +9,11 @@
   const REPO = {backend: "HiJemba/hijemba-backend", frontend: "HiJemba/hijemba-frontend"}, FLOW = "test-area.yml", PER_HOUR = 0.03;
   const S = {
     tr: {title: "Deneme alanı", s_open: "Deneme alanı açık", s_closed: "Deneme alanı kapalı", s_opening: "Hazırlanıyor, yaklaşık 15 dakika", s_closing: "Kapanıyor", s_half: "Açılamadı", s_none: "Deneme alanı henüz kurulmadı.",
-      apart: "Canlıdan ayrı", cost: "Saatte yaklaşık 0,03 $", spent: "Bu açılışta yaklaşık", night: "Her gece kendiliğinden kapanır", open: "Aç", update: "Yeniden yükle", close: "Kapat", visit: "Deneme sitesini aç", code: "Denenecek kod", main: "Canlıdaki kod (main)",
+      apart: "Canlıdan ayrı", cost: "Saatte yaklaşık 0,03 $", spent: "Bu açılışta yaklaşık", night: "Unutulursa kendiliğinden kapanır", open: "Aç", update: "Yeniden yükle", close: "Kapat", visit: "Deneme sitesini aç", code: "Denenecek kod", main: "Canlıdaki kod (main)",
       login: "Giriş", login_say: "E-posta ile giriş seçin, kod yerine bunu yazın.", customer: "Müşteri", pro: "Usta", server: "Sunucu ve veritabanı", site: "Site", ok: "Hazır", busy: "Çalışıyor", fail: "Hata", off: "Kapalı", log: "GitHub kaydı",
       sent: "Başladı ✓ Bu sayfayı kapatabilirsin.", sending: "GitHub'a iletiliyor…", failed: "Başlatılamadı", loading: "Okunuyor…", still: "Açılış yarıda kaldı. Ücret birikmesin diye Kapat'a basın ya da yeniden deneyin.", limits: "Burada olmayanlar: e-posta, SMS, ödeme ve Google / Apple / Microsoft girişi. Kişi kayıtları canlıdan alınmaz."},
     en: {title: "Test area", s_open: "The test area is open", s_closed: "The test area is closed", s_opening: "Getting ready, about 15 minutes", s_closing: "Closing", s_half: "Could not open", s_none: "The test area is not set up yet.",
-      apart: "Separate from live", cost: "About US$0.03 an hour", spent: "This time about", night: "Closes by itself every night", open: "Open", update: "Load again", close: "Close", visit: "Open the test site", code: "Code to try", main: "Live code (main)",
+      apart: "Separate from live", cost: "About US$0.03 an hour", spent: "This time about", night: "Closes by itself if forgotten", open: "Open", update: "Load again", close: "Close", visit: "Open the test site", code: "Code to try", main: "Live code (main)",
       login: "Sign in", login_say: "Choose sign-in by e-mail and type this as the code.", customer: "Customer", pro: "Pro", server: "Server and database", site: "Site", ok: "Ready", busy: "Running", fail: "Failed", off: "Closed", log: "GitHub log",
       sent: "Started ✓ You can close this page.", sending: "Sending to GitHub…", failed: "Could not start", loading: "Reading…", still: "Opening stopped halfway. Press Close so it does not cost anything, or try again.", limits: "Not available here: e-mail, SMS, payments and Google / Apple / Microsoft sign-in. No personal records are copied from live."},
   };
@@ -24,6 +24,7 @@
   const active = (r) => r.status !== "completed", what = (r) => (String(r.display_title || "").match(/^Test (open|close)\b/) || [])[1] || "";
   const refOf = (r) => String(r.display_title || "").replace(/^Test \w+ /, "");
 
+  let autoClosed = null;
   // The newest server run decides. A failed open may have left something running, so it is not "closed".
   function state() {
     if (missing) return "none"; if (!runs.backend) return "loading";
@@ -58,6 +59,12 @@
       }
     } catch (e) { if (g !== gen) return; error = String(e.message || e).slice(0, 160); }
     finally { loading = false; }
+    if (g === gen && !error) forgotten(); // only on a fresh list: an old one could close an area that was opened again
+  }
+  // GitHub's clock skipped the nightly close on the very first night (2026-12-25), so the panel closes an area left open for 12 hours too.
+  function forgotten() {
+    const r = last(); if (!r || active(r) || what(r) !== "open" || sending || ctx.viewer() || autoClosed === r.id || Date.now() - Date.parse(r.updated_at) < 12 * 36e5) return;
+    autoClosed = r.id; start("close");
   }
 
   function view() {
@@ -93,7 +100,7 @@
   window.HQ_TEST = {
     view, load, running, use(c, paint) { ctx = c; repaint = paint; },
     count: () => ({open: "●", opening: "…", closing: "…", half: "!"}[state()] || "–"),
-    reset() { gen++; runs.backend = runs.frontend = null; branches.backend = []; branches.frontend = []; info.clear(); ctx = null; note = null; picked = "main"; sending = false; missing = false; error = ""; },
+    reset() { gen++; runs.backend = runs.frontend = null; branches.backend = []; branches.frontend = []; info.clear(); ctx = null; note = null; picked = "main"; sending = false; missing = false; error = ""; autoClosed = null; },
     _test: {S, state, start, runs, info, branches, set: (c, p) => { ctx = c; if (p) picked = p; }},
   };
 })();
