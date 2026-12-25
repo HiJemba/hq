@@ -1079,11 +1079,17 @@
   // Top of a page = just under the tab bar, without jumping back up to the logo.
   const toPageTop = () => window.scrollTo(0, Math.min(window.scrollY, $("header").offsetHeight));
 
+  // A link may point into a closed list row: open everything around it first.
+  function reveal(el) {
+    for (let x = el.closest("details"); x; x = x.parentElement && x.parentElement.closest("details")) x.open = true;
+    el.scrollIntoView({block: "start"});
+  }
+
   function go(id) {
     if (!data || !id || !tabList(data).some(x => x.id === tabOf(id))) return;
     tab = tabOf(id);
     showTab();
-    if (id === tab || tab === "services" || PAGES.worldOf(id)) toPageTop(); else { const el = document.getElementById(id); if (el) el.scrollIntoView({block: "start"}); }
+    if (id === tab || tab === "services" || PAGES.worldOf(id)) toPageTop(); else { const el = document.getElementById(id); if (el) reveal(el); }
   }
   window.addEventListener("hashchange", () => go(hashId()));
   document.addEventListener("click", e => {
@@ -1144,7 +1150,7 @@
     SERVICES.mount(servicesContext, tab === "services");
     PAGES.mount(servicesContext, tab);
     showTab();
-    if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) el.scrollIntoView({block: "start"}); }
+    if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) reveal(el); }
   }
 
   // After an answer, merge or rejection: the card leaves at once and the next one takes its place under the tab bar.
@@ -1425,7 +1431,7 @@
     if (isTyping(document.activeElement)) return false;
     if (document.querySelector("main form[data-dirty]") || shots.length) return false;
     if ([...document.querySelectorAll("main textarea, main input")].some(changed)) return false;
-    return !document.querySelector("main button:disabled:not([data-conflict]), main .prcard details[open], main details.logmore[open], main details.repbody[open], main details.notready[open], main .tabpage:not([hidden]) details.workmore[open], main .tabpage:not([hidden]) details.pjfin[open]");
+    return !document.querySelector("main button:disabled:not([data-conflict]), main .prcard details[open], main details.logmore[open], main details.repbody[open], main details.notready[open], main .tabpage:not([hidden]) details.workmore[open], main .tabpage:not([hidden]) details.pjfin[open], main .tabpage:not([hidden]) details.pjdetail[open], main .tabpage:not([hidden]) details.pjrow.job[open]");
   };
   setInterval(() => { if (quiet()) load({quietFail: true, auto: true}); }, REFRESH_MS);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data && updatedAt && Date.now() - updatedAt > REFRESH_MS && quiet()) load({quietFail: true, auto: true}); });

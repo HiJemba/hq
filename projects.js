@@ -4,6 +4,8 @@
  * the agents answered. Orders that share a code (STR-001, STR-001/1, …) are shown as one project. Everything comes
  * from the GitHub records the agents already keep: agent:X labels, "calisiyor", "kontrol-hazir" and their comments
  * (<!-- hq-progress:X -->, <!-- hq-package -->, <!-- hq-dispatch -->, <!-- hq-limit:X -->). Nothing here writes.
+ * Layout (Cem, 2026-12-25): one list row per project (state, percentage, owner, time); an open row draws the flow from
+ * left to right: project -> parts -> hand-overs -> merge -> result. A box opens its full details under the flow.
  * Periodic work: the fixed weekly timetable, who runs when and what they do. Times are Vancouver time.
  */
 (() => {
@@ -17,7 +19,10 @@
       st_running: "Şu an çalışıyor", st_delivered: "Teslim etti", st_cancelled: "İptal edildi", st_waiting: "Sırasını bekliyor", st_new: "Henüz başlamadı", st_stopped: "Durduruldu", st_limit: "Takıldı, kontrol gerekiyor",
       next: "Sıradaki adım", last: "Son yazdığı", own: "kendi listesi", read: "Ajanın cevabını oku", notes: "NEXUS'un planı ve diğer notlar", pack: "Hazırlanan paket", order: "İş emrinin tamamı", updated: "güncellendi", no_answer: "Henüz cevap yazmadı.",
       unread: "Bu işin cevapları şu an GitHub'dan okunamadı. Panel birazdan yeniden dener.", empty: "Açık iş emri yok.", finished: "Son biten işler", finished_sub: "Cevapları okumak için işe dokun.", loading: "Yükleniyor…", no_comments: "Bu işte ajan cevabı yok.", github: "GitHub'da gör",
-      today: "Bugün", tomorrow: "Yarın", when: "Ne zaman", does: "Ne yapıyor", next_run: "Sıradaki", last_report: "Son rapor", never: "Henüz rapor yok", hourly: "Her saat :53", every: "Her", weekdays: "Hafta içi her gün", dispatcher: "Görev dağıtıcı", dispatcher_role: "Otomatik başlatıcı", meeting: "Toplantı notu", meeting_role: "NEXUS hazırlar", run_now: "Çalışıyor"},
+      today: "Bugün", tomorrow: "Yarın", when: "Ne zaman", does: "Ne yapıyor", next_run: "Sıradaki", last_report: "Son rapor", never: "Henüz rapor yok", hourly: "Her saat :53", every: "Her", weekdays: "Hafta içi her gün", dispatcher: "Görev dağıtıcı", dispatcher_role: "Otomatik başlatıcı", meeting: "Toplantı notu", meeting_role: "NEXUS hazırlar", run_now: "Çalışıyor",
+      col_project: "Proje", col_state: "Durum", col_progress: "İlerleme", col_owner: "Sorumlu", col_time: "Süre", col_job: "İş", col_period: "Periyot", col_next: "Kalan süre", in_time: "sonra", elapsed: "geçti", took: "sürdü", started: "Başladı", spent: "Geçen süre", left: "Kalan süre", left_none: "tahmin için veri yok", next_start: "Sıradaki başlatma turu", completed: "tamamlandı", no_number: "sayısal veri yok",
+      part: "Bölüm", extra: "Ek bölüm", own_part: "Ana iş emri", own_part_text: "Ana iş emrindeki görevler", task: "Görev", handed: "Başka ajana aktarıldı", merging: "Birleştirme", merge_text: "Teslim edilen bölümler tek pakette toplanır.", parts_in: "bölüm geldi", result: "Sonuç", res_none: "Henüz hazır değil", res_ready: "Hazır, senin kontrolünü bekliyor", res_text: "Birleştirme bitince hazırlanan paket burada görünür.", merge_running: "Birleştiriliyor", merge_wait: "Sırasını bekliyor", merge_far: "Bölümler bekleniyor", merge_done: "Birleştirildi", no_split: "Görev dağılımı bekleniyor", details: "Ayrıntılar", close: "Kapat", parts: "bölüm", to_nexus: "NEXUS'a aktarıldı",
+      leg_run: "çalışıyor", leg_wait: "bekliyor", leg_done: "tamam", leg_bad: "takıldı ya da durdu", leg_off: "sırası gelmedi", flow_hint: "Ayrıntı için kutuya dokun.", pct_hint: "Yüzde, teslim edilen \"Bitti\" ölçütlerinden ve birleştirme adımından hesaplanır.", waiting: "Bekliyor"},
     en: {projects: "Projects", periodic: "Periodic Work", projects_sub: "Your work orders: their stage, who does what, and what came back.", periodic_sub: "Work that runs by itself on a fixed day and time. Times are Vancouver time and can shift by a few minutes.",
       now: "Working now", now_none: "No agent is working right now.", next_round: "Next start round for agents with a task", own_work: "own periodic work", read_at: "Read from GitHub", reload: "Refresh", halted_all: "Emergency stop is on; no agent is started.",
       phase: "Phase", phases: "Project phases", main_order: "Main work order", jobs: "jobs", agents: "agents", working: "working", criteria: "Done criteria", delivered_n: "delivered", crit_short: "criteria delivered", criteria_hint: "A criterion is ticked once the agent who owns it has delivered.",
@@ -25,7 +30,10 @@
       st_running: "Working now", st_delivered: "Delivered", st_cancelled: "Cancelled", st_waiting: "Waiting for its turn", st_new: "Not started yet", st_stopped: "Stopped", st_limit: "Stuck, needs a check",
       next: "Next step", last: "Last note", own: "own list", read: "Read the agent's answer", notes: "NEXUS's plan and other notes", pack: "Finished package", order: "Full work order", updated: "updated", no_answer: "No answer yet.",
       unread: "The answers could not be read from GitHub just now. The panel will try again shortly.", empty: "No open work orders.", finished: "Recently finished", finished_sub: "Tap an item to read the answers.", loading: "Loading…", no_comments: "No agent answered on this item.", github: "View on GitHub",
-      today: "Today", tomorrow: "Tomorrow", when: "When", does: "What it does", next_run: "Next", last_report: "Last report", never: "No report yet", hourly: "Hourly at :53", every: "Every", weekdays: "Every weekday", dispatcher: "Task dispatcher", dispatcher_role: "Automatic starter", meeting: "Meeting notes", meeting_role: "Prepared by NEXUS", run_now: "Working"},
+      today: "Today", tomorrow: "Tomorrow", when: "When", does: "What it does", next_run: "Next", last_report: "Last report", never: "No report yet", hourly: "Hourly at :53", every: "Every", weekdays: "Every weekday", dispatcher: "Task dispatcher", dispatcher_role: "Automatic starter", meeting: "Meeting notes", meeting_role: "Prepared by NEXUS", run_now: "Working",
+      col_project: "Project", col_state: "Status", col_progress: "Progress", col_owner: "Owner", col_time: "Time", col_job: "Job", col_period: "Schedule", col_next: "Time left", in_time: "left", elapsed: "so far", took: "taken", started: "Started", spent: "Time spent", left: "Time left", left_none: "no data for an estimate", next_start: "Next start round", completed: "complete", no_number: "no numbers yet",
+      part: "Part", extra: "Extra part", own_part: "Main order", own_part_text: "Tasks in the main order", task: "Task", handed: "Handed to another agent", merging: "Merging", merge_text: "Delivered parts are put together in one package.", parts_in: "parts arrived", result: "Result", res_none: "Not ready yet", res_ready: "Ready, waiting for your check", res_text: "The finished package appears here once merging is done.", merge_running: "Merging now", merge_wait: "Waiting for its turn", merge_far: "Waiting for the parts", merge_done: "Merged", no_split: "Waiting for the assignment", details: "Details", close: "Close", parts: "parts", to_nexus: "Handed to NEXUS",
+      leg_run: "working", leg_wait: "waiting", leg_done: "done", leg_bad: "stuck or stopped", leg_off: "not reached yet", flow_hint: "Tap a box for details.", pct_hint: "The percentage counts the delivered \"done\" criteria and the merge step.", waiting: "Waiting"},
   };
   // Days: 0 = Sunday. Same times as agent_roster.ROSTER (tests/test_web_projects.py keeps them in step).
   const JOBS = [
@@ -100,6 +108,7 @@
       const list = own ? own.text.split("\n").map(l => CHECK.exec(l.replace(/\r$/, ""))).filter(Boolean) : [];
       return {agent, state, latest, comments: mine, next: own && !closed && state !== "delivered" ? nextStep(own.text) : "", done: list.filter(m => m[1] !== " ").length, total: list.length};
     });
+    const bracket = /^\[([^\]]*)\]/.exec(String(issue.title || "")), planned = bracket ? named(bracket[1]).filter(a => a !== "NEXUS") : [];
     const plan = all.filter(c => c.agent === "NEXUS" && criteriaOf(c.text).length).pop();
     const ready = labels.includes("kontrol-hazir"), fromBody = criteriaOf(issue.body), delivered = new Set(owners.filter(o => o.state === "delivered").map(o => o.agent));
     const criteria = (fromBody.length ? fromBody : plan ? criteriaOf(plan.text) : []).map(c => {
@@ -111,7 +120,7 @@
     const stage = closed ? 5 : ready ? 4 : specialists.length ? 2 : owners.some(o => o.agent !== "NEXUS") ? 3 : 1;
     const shown = new Set(owners.flatMap(o => o.comments));
     const pack = all.filter(c => c.kind === "package").pop() || null;
-    return {issue, number: issue.number, closed, cancelled, unread: comments === null, stage, owners, criteria, pack, all,
+    return {issue, number: issue.number, closed, cancelled, unread: comments === null, stage, owners, planned, criteria, pack, all,
             notes: all.filter(c => (c.kind === "note" || c.kind === "progress") && !shown.has(c) && c !== pack)};
   }
 
@@ -255,38 +264,132 @@
       fold(`${o.number}-order`, T("order"), `<div class="md">${ctx.md(text)}</div>`) + "</article>";
   }
 
-  function projectHtml(p) {
-    const orders = [p.root, ...p.parts].filter(Boolean);
-    if (!p.code) return orderCard(orders[0], false);
-    const open = orders.filter(o => !o.closed), owners = open.flatMap(o => o.owners), people = new Set(owners.filter(x => x.state !== "delivered").map(x => x.agent)), busy = new Set(owners.filter(x => x.state === "running").map(x => x.agent));
-    const crit = orders.filter(o => !o.cancelled).flatMap(o => o.criteria), done = crit.filter(c => c.done).length, ph = p.root ? phasesOf(p.root) : {phases: [], current: null};
-    const cur = ph.phases.find(x => x.n === ph.current);
-    return `<div class="pjgroup"><div class="pjhead"><h3>${E(projectName(p.code, p.root))}</h3>` +
-      (ph.current ? `<p class="pjphase"><strong>${E(T("phase"))} ${ph.current}${ph.phases.length ? `/${ph.phases.length}` : ""}</strong>${cur ? ` ${E(cur.text)}` : ""}</p>` : "") +
-      (ph.phases.length > 1 ? `<ol class="pjsteps phases" aria-label="${E(T("phases"))}">${ph.phases.map(x => `<li class="${x.n < ph.current ? "past" : x.n === ph.current ? "on" : ""}" title="${E(x.text)}"><span>${E(T("phase"))} ${x.n}</span></li>`).join("")}</ol>` : "") +
-      `<p class="pjsum"><span class="cnt">${open.length} ${E(T("jobs"))}</span><span class="cnt">${people.size} ${E(T("agents"))}</span><span class="cnt${busy.size ? " ok" : ""}">${busy.size} ${E(T("working"))}</span>${crit.length ? `<span class="cnt">${done}/${crit.length} ${E(T("crit_short"))}</span>` : ""}</p></div>` +
-      orders.map(o => orderCard(o, true)).join("") + "</div>";
+  // ---------- numbers ----------
+  const span = (ms) => {
+    if (!(ms >= 0)) return "";
+    const tr = ctx.lang() === "tr", m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24), u = tr ? ["gün", "sa", "dk"] : ["d", "h", "min"];
+    return d ? `${d} ${u[0]}${h % 24 ? ` ${h % 24} ${u[1]}` : ""}` : h ? `${h} ${u[1]}${m % 60 ? ` ${m % 60} ${u[2]}` : ""}` : `${m} ${u[2]}`;
+  };
+  const people = (o) => o.owners.filter(x => x.agent !== "NEXUS");
+  // Delivered criteria; an order without written criteria counts its agents instead. null = cannot be known.
+  function units(o) {
+    if (o.unread) return null;
+    if (o.criteria.length) return {done: o.criteria.filter(c => c.done).length, all: o.criteria.length};
+    const who = people(o), all = Math.max(who.length, o.planned.length);
+    return {done: who.filter(x => x.state === "delivered").length, all};
   }
+  // Merging is one step of its own, unless the order already has a criterion for it.
+  function percent(orders, merges) {
+    const counted = orders.filter(x => !x.cancelled), extra = merges && !counted.some(o => o.criteria.some(c => c.who.join() === "NEXUS"));
+    let done = extra && counted.every(o => o.stage >= 4) ? 1 : 0, all = extra ? 1 : 0;
+    for (const o of counted) {
+      const u = units(o);
+      if (!u) return null;
+      done += u.done; all += u.all;
+    }
+    return all ? Math.floor(done * 100 / all) : null;
+  }
+  const bar = (pct) => pct === null ? `<span class="muted">${E(T("no_number"))}</span>` : `<strong>%${pct}</strong><progress value="${pct}" max="100">%${pct}</progress>`;
+
+  // ---------- flow ----------
+  const LAMP = {running: "run", delivered: "ok", waiting: "wait", new: "wait", stopped: "bad", limit: "bad", cancelled: "off"};
+  const lamp = (color, text) => `<span class="pjlamp ${color}">${E(text)}</span>`;
+  const arrow = (on) => `<i class="pjarrow${on ? " on" : ""}" aria-hidden="true"></i>`;
+  const boxState = (list) => ["running", "limit", "stopped"].find(s => list.some(x => x.state === s)) || (list.length && list.every(x => x.state === "delivered") ? "delivered" : list.length && list.every(x => x.state === "cancelled") ? "cancelled" : list.some(x => x.state !== "new") ? "waiting" : "new");
+  const box = (key, color, label, title, body) => `<button type="button" class="pjbox ${color}" data-open="${E(key)}" aria-expanded="false"><small>${E(label)}</small><b>${E(title)}</b>${body}</button>`;
+  const agentLamps = (list) => list.map(x => `<span class="pjagent"><em>${E(x.agent)}</em> ${lamp(LAMP[x.state], T("st_" + x.state))}</span>`).join("");
+
+  function lane(o, key, label, title) {
+    const all = people(o), first = o.planned.length ? all.filter(x => o.planned.includes(x.agent)) : all, later = all.filter(x => !first.includes(x));
+    // Agents named in the title who have no label or answer yet are still to start.
+    for (const agent of o.planned) if (!first.some(x => x.agent === agent)) first.push({agent, state: o.cancelled ? "cancelled" : o.closed ? "delivered" : "new"});
+    const u = units(o), done = first.length && all.every(x => x.state === "delivered") && boxState(first) === "delivered", ends = all.map(x => x.latest && x.latest.updated).filter(Boolean).sort();
+    const time = span((done ? Date.parse(ends[ends.length - 1] || o.issue.closed_at) : Date.now()) - Date.parse(o.issue.created_at));
+    const body = agentLamps(first) + (o.unread ? "" : u.all ? `<span class="pjnum">${u.done}/${u.all}<progress value="${u.done}" max="${u.all}">${u.done}/${u.all}</progress></span>` : "") + (time && !o.cancelled ? `<span class="pjtime">${E(time)} ${E(T(done ? "took" : "elapsed"))}</span>` : "");
+    const state = boxState(first);
+    return `<div class="pjlane">${arrow(true)}${box(key, LAMP[state], label, title, body)}` +
+      (later.length ? arrow(true) + box(key, LAMP[boxState(later)], T("handed"), later.map(x => x.agent).join(", "), agentLamps(later)) : "") + `${arrow(o.stage >= 3)}</div>`;
+  }
+
+  // One panel under the flow per box; the box's button opens it (see the click handler below).
+  const panel = (key, title, html) => `<details class="pjdetail" data-work="${E(key)}"><summary>${E(title)} · ${E(T("close"))} ✕</summary>${html}</details>`;
+
+  function projectHtml(p) {
+    const orders = [p.root, ...p.parts].filter(Boolean), open = orders.filter(o => !o.closed), id = "p-" + p.key.replace("#", "n"), key = (o) => `${id}-${o.number}`;
+    const main = p.root || orders[0], single = !p.code, owners = open.flatMap(o => o.owners), nexus = owners.filter(x => x.agent === "NEXUS");
+    const lead = named((/^\[([^\]]*)\]/.exec(String(main.issue.title || "")) || [])[1] || "")[0] || (p.code ? "NEXUS" : (main.owners[0] || {agent: "–"}).agent);
+    const name = single ? shortTitle(main.issue) : projectName(p.code, p.root), ph = p.root ? phasesOf(p.root) : {phases: [], current: null}, cur = ph.phases.find(x => x.n === ph.current);
+    const merges = !single || people(main).length > 1 || main.planned.length > 1 || nexus.length > 0 || !!main.pack, pct = percent(orders, merges);
+    const ready = open.length > 0 && open.every(o => o.stage >= 4), stage = Math.min(...open.map(o => o.stage)), busy = new Set(owners.filter(x => x.state === "running").map(x => x.agent)), bad = owners.find(x => x.state === "limit" || x.state === "stopped");
+    const badges = (busy.size ? lamp("run", `${busy.size} ${T("agents")} ${T("working")}`) : "") + (bad ? lamp("bad", T("st_" + bad.state)) : "") + (ready ? lamp("ok", T("s4")) : busy.size || bad ? "" : lamp("wait", `${T("s" + stage)} · ${T("waiting")}`));
+    const start = Math.min(...orders.map(o => Date.parse(o.issue.created_at))), time = span(Date.now() - start);
+
+    // The main order is a box of its own only when agents work directly on it.
+    const live = orders.filter(o => o !== p.root || people(o).length || o.planned.length);
+    const lanes = live.map(o => o === p.root ? lane(o, key(o), T("own_part"), T("own_part_text"))
+      : single ? lane(o, key(o), T("task"), preview(ctx.orderText(o.issue), 110) || shortTitle(o.issue)) : lane(o, key(o), o.part === 99 ? T("extra") : `${T("part")} ${o.part}`, shortTitle(o.issue)));
+    const counted = live.filter(o => !o.cancelled), arrived = counted.filter(o => o.stage >= 3).length, state = boxState(nexus);
+    const merge = ready ? ["ok", "merge_done"] : state === "running" && arrived === counted.length ? ["run", "merge_running"] : ["limit", "stopped"].includes(state) ? ["bad", "st_" + state] : counted.length && arrived === counted.length ? ["wait", "merge_wait"] : ["off", "merge_far"];
+    const packs = orders.filter(o => o.pack), mergeKey = id + "-merge", resultKey = id + "-result";
+    const flow = `<div class="pjflow${lanes.length > 1 ? " many" : ""}"><div class="pjcol">${box(key(main), busy.size ? "run" : ready ? "ok" : "wait", T("col_project"), name, `<span class="pjagent"><em>${E(lead)}</em></span>`)}</div>` +
+      `<div class="pjlanes">${lanes.join("") || `<div class="pjlane">${arrow(false)}<span class="pjbox off"><small>${E(T("s1"))}</small><b>${E(T("no_split"))}</b></span>${arrow(false)}</div>`}</div>` +
+      (merges ? `<div class="pjcol">${box(mergeKey, merge[0], T("merging"), "NEXUS", lamp(merge[0], T(merge[1])) + (counted.length ? `<span class="pjnum">${arrived}/${counted.length} ${E(T("parts_in"))}</span>` : ""))}${arrow(ready)}</div>` : "") +
+      `<div class="pjcol">${box(resultKey, ready ? "wait" : "off", T("result"), T(ready ? "res_ready" : "res_none"), "")}</div></div>`;
+    const mergeHtml = `<p>${E(T("merge_text"))}</p><ul class="pjlist">${counted.map(o => `<li class="${o.stage >= 3 ? "done" : ""}">${o.stage >= 3 ? "✓" : "○"} <a href="#order-${o.number}">${E(o === p.root ? T("own_part") : o.part && o.part !== 99 ? `${T("part")} ${o.part}` : shortTitle(o.issue))}</a>: ${E(T(o.stage >= 4 ? "merge_done" : o.stage === 3 ? "to_nexus" : "s" + o.stage))}</li>`).join("")}</ul>`;
+    const resultHtml = packs.length ? packs.map(o => commentHtml(o.pack)).join("") : `<p>${E(T("res_text"))}</p>`;
+    const crit = orders.filter(o => !o.cancelled).flatMap(o => o.criteria), facts = [
+      pct === null ? "" : `<strong>%${pct}</strong> ${E(T("completed"))}`, crit.length ? `<strong>${crit.filter(c => c.done).length}/${crit.length}</strong> ${E(T("crit_short"))}` : "",
+      single ? "" : `<strong>${live.length}</strong> ${E(T("parts"))}`, `<strong>${new Set(orders.flatMap(people).map(x => x.agent)).size}</strong> ${E(T("agents"))}, <strong>${busy.size}</strong> ${E(T("working"))}`,
+      time ? `${E(T("spent"))}: <strong>${E(time)}</strong>` : "", `${E(T("left"))}: ${E(T("left_none"))}`,
+      open.some(o => o.owners.some(x => x.state === "waiting" || x.state === "new")) ? `${E(T("next_start"))}: <strong>${E(span(nextRun({hourly: true}).order * 60000))}</strong> ${E(T("in_time"))}` : ""].filter(Boolean);
+
+    return `<details class="pjrow" data-work="${E(id)}"><summary><span class="pjname"><b>${E(name)}</b>${ph.current ? `<small>${E(T("phase"))} ${ph.current}${ph.phases.length ? `/${ph.phases.length}` : ""}${cur ? `: ${E(cur.text)}` : ""}</small>` : single ? `<small>#${main.number}</small>` : ""}</span>` +
+      `<span class="pjcell" data-label="${E(T("col_state"))}">${badges}</span><span class="pjcell pjpct" data-label="${E(T("col_progress"))}">${bar(pct)}</span><span class="pjcell" data-label="${E(T("col_owner"))}"><em>${E(lead)}</em></span><span class="pjcell" data-label="${E(T("col_time"))}">${time ? `${E(time)} ${E(T("elapsed"))}` : "–"}</span></summary>` +
+      `<div class="pjopen"><ul class="pjfacts">${facts.map(x => `<li>${x}</li>`).join("")}</ul>` +
+      (ph.phases.length > 1 ? `<ol class="pjsteps phases" aria-label="${E(T("phases"))}">${ph.phases.map(x => `<li class="${x.n < ph.current ? "past" : x.n === ph.current ? "on" : ""}" title="${E(x.text)}"><span>${E(T("phase"))} ${x.n}</span></li>`).join("")}</ol>` : "") +
+      flow + `<p class="pjlegend">${lamp("run", T("leg_run"))}${lamp("wait", T("leg_wait"))}${lamp("ok", T("leg_done"))}${lamp("bad", T("leg_bad"))}${lamp("off", T("leg_off"))}<span>${E(T("flow_hint"))} ${E(T("pct_hint"))}</span></p>` +
+      orders.map(o => panel(key(o), single ? T("details") : partName(o), orderCard(o, !single))).join("") + (merges ? panel(mergeKey, T("merging"), mergeHtml) : "") + panel(resultKey, T("result"), resultHtml) + "</div></details>";
+  }
+  const head = (keys, cls) => `<div class="pjhead ${cls}" aria-hidden="true">${keys.map(k => `<span>${E(T(k))}</span>`).join("")}</div>`;
 
   function projects(d) {
     const orders = readAll(d), list = group(orders), fin = d.projects.finished || [];
     return `<section class="panel openwork" id="projects"><h2 class="withcount">${E(T("projects"))}<span class="remain${count(d) ? " on" : ""}">${count(d)}</span></h2><p class="sub">${E(T("projects_sub"))}</p>` +
-      nowBox(d, orders) + (list.map(projectHtml).join("") || `<p class="muted">${E(T("empty"))}</p>`) + "</section>" +
+      nowBox(d, orders) + (list.length ? `<div class="pjtable">${head(["col_project", "col_state", "col_progress", "col_owner", "col_time"], "")}${list.map(projectHtml).join("")}</div>` : `<p class="muted">${E(T("empty"))}</p>`) + "</section>" +
       (fin.length ? `<section class="panel" id="finished-work"><h2>${E(T("finished"))}</h2><p class="muted">${E(T("finished_sub"))}</p>${fin.map(i => `<details class="pjfin" data-work="fin-${i.number}" data-answers="${i.number}" data-count="${Number(i.comments) || 0}"><summary>${E(clean(i.title))} <small class="muted">#${i.number} · ${E(ctx.fmtDate(i.closed_at))}</small></summary><div class="pjanswers">${E(T("loading"))}</div></details>`).join("")}</section>` : "");
   }
-  const count = (d) => (d.projects.orders || []).filter(o => o.issue.state !== "closed").length;
+  // Rows of the list: orders with the same code are one project.
+  const count = (d) => new Set((d.projects.orders || []).filter(o => o.issue.state !== "closed").map(o => (CODE.exec(clean(o.issue.title)) || [])[1] || o.issue.number)).size;
 
   function periodic(d) {
     const running = live(d), wf = d.workforce || {}, reports = Object.fromEntries(d.reports.map(r => [r.agent, r]));
     const cards = JOBS.map(job => ({job, next: nextRun(job)})).sort((a, b) => a.next.order - b.next.order).map(({job, next}) => {
       const agent = ctx.agents.includes(job.id), r = reports[job.id] || {}, name = agent ? job.id : T(job.id), role = agent ? ctx.role(job.id) : T(job.id + "_role");
       const halted = wf.emergency_stop || (wf.stopped || []).includes(job.id === "meeting" ? "NEXUS" : job.id);
-      const badge = halted ? `<span class="badge check-failing">${E(T("st_stopped"))}</span>` : (agent && running.has(job.id) ? `<span class="badge check-passing">${E(T("run_now"))}</span> ` : "") + `<span class="badge">${E(T("next_run"))}: ${E(nextText(next))}</span>`;
-      const last = !agent ? "" : r.body ? `<details class="workmore" data-work="report-${E(job.id)}"><summary>${E(T("last_report"))} · ${E(ctx.fmtDate(r.last_report_at))}</summary><div class="md">${ctx.md(r.body)}</div><p>${ctx.link(r.last_report_url || r.issue_url, T("github"))}</p></details>` : `<p class="muted">${E(T("never"))}</p>`;
-      return `<article class="prcard pjcard pjjob"><div class="prtop"><div><h3>${agent ? `<a href="#agent-${E(job.id)}">${E(name)}</a>` : E(name)} <small>· ${E(role)}</small></h3><small>${E(whenText(job))}</small></div><div>${badge}</div></div><p>${E(job[ctx.lang()])}</p>${last}</article>`;
+      const on = agent && running.has(job.id), state = halted ? lamp("bad", T("st_stopped")) : on ? lamp("run", T("run_now")) : lamp("wait", T("waiting")), full = job[ctx.lang()], left = span(next.order * 60000);
+      const last = !agent ? "" : r.body ? `<h4>${E(T("last_report"))} · ${E(ctx.fmtDate(r.last_report_at))}</h4><div class="md">${ctx.md(r.body)}</div><p>${ctx.link(r.last_report_url || r.issue_url, T("github"))}</p>` : `<p class="muted">${E(T("never"))}</p>`;
+      return `<details class="pjrow job" data-work="job-${E(job.id)}"><summary><span class="pjname"><b>${E(full.split(/[:;.]/)[0])}</b></span><span class="pjcell" data-label="${E(T("col_owner"))}"><em>${E(name)}</em><small>${E(role)}</small></span><span class="pjcell" data-label="${E(T("col_period"))}">${E(whenText(job))}</span>` +
+        `<span class="pjcell" data-label="${E(T("col_state"))}">${state}</span><span class="pjcell" data-label="${E(T("col_next"))}">${halted ? "–" : `<strong>${E(left)}</strong><small>${E(nextText(next))}</small>`}</span></summary><div class="pjopen"><p>${E(full)}</p>${last}</div></details>`;
     }).join("");
-    return `<section class="panel" id="periodic"><h2 class="withcount">${E(T("periodic"))}<span class="remain">${JOBS.length}</span></h2><p class="muted">${E(T("periodic_sub"))}</p><div class="pjgrid">${cards}</div></section>`;
+    return `<section class="panel" id="periodic"><h2 class="withcount">${E(T("periodic"))}<span class="remain">${JOBS.length}</span></h2><p class="muted">${E(T("periodic_sub"))}</p><div class="pjtable">${head(["col_job", "col_owner", "col_period", "col_state", "col_next"], "job")}${cards}</div></section>`;
   }
+
+  // A box opens its panel under the flow, one at a time; aria-expanded also follows a repaint that reopens a panel.
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest && ev.target.closest(".pjbox[data-open]"), shut = ev.target.closest && ev.target.closest(".pjdetail > summary");
+    if (shut) {  // closing a panel goes back to its box
+      const from = [...shut.closest(".pjopen").querySelectorAll(".pjbox[data-open]")].reverse().find(x => x.dataset.open === shut.parentElement.dataset.work);
+      if (from) from.scrollIntoView({block: "center"});
+    }
+    if (!b) return;
+    const all = [...b.closest(".pjopen").querySelectorAll(":scope > .pjdetail")], mine = all.find(x => x.dataset.work === b.dataset.open);
+    all.forEach(x => { x.open = x === mine && !x.open; });
+    if (mine && mine.open) mine.scrollIntoView({block: "start"});
+  });
+  document.addEventListener("toggle", (ev) => {
+    const el = ev.target;
+    if (el.matches && el.matches(".pjdetail")) el.parentElement.querySelectorAll(".pjbox[data-open]").forEach(b => { if (b.dataset.open === el.dataset.work) b.setAttribute("aria-expanded", String(el.open)); });
+  }, true);
 
   // Answers on a finished order are fetched only when someone opens it.
   document.addEventListener("toggle", async (ev) => {
@@ -302,6 +405,6 @@
 
   window.HQ_PROJECTS = {
     use: (c) => { ctx = c; }, collect, stillRunning, count, projects, periodic, jobs: JOBS.length, title: (id) => T(id),
-    _test: {S, JOBS, parseComment, criteriaOf, readOrder, phasesOf, group, projectName, nextRun, nextStep, isOrder},
+    _test: {S, JOBS, parseComment, criteriaOf, readOrder, phasesOf, group, projectName, nextRun, nextStep, isOrder, percent, span},
   };
 })();
