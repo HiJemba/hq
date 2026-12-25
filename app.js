@@ -687,7 +687,7 @@
   async function sendFeedback({number, target, version, updated, label, ask, say, note}) {
     if (!["approve", "change", "note"].includes(say) || !["result", "package"].includes(target)) throw new Error("bad_request");
     const mark = `<!-- hq-${target} -->`;
-    const recent = await gh(`repos/${REPORT_REPO}/issues/${number}/comments?per_page=100&since=${encodeURIComponent(updated)}`);
+    const recent = await gh(`repos/${REPORT_REPO}/issues/${number}/comments?per_page=100&since=${encodeURIComponent(new Date(Date.parse(updated) - 60000).toISOString())}`);
     const newest = recent.filter(c => String(c.body || "").includes(mark) && !String(c.body).includes("<!-- hq-decision:")).pop();
     if (!newest || newest.id !== version || newest.updated_at !== updated)
       throw new Error(lang === "tr" ? "Bu metin sen okurken güncellendi. Hiçbir şey gönderilmedi; yazdığın duruyor. Yenile'ye basıp yeni metne bak." : "This text was updated while you were reading. Nothing was sent; what you wrote is still here. Press Refresh and read the new text.");
