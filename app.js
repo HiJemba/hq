@@ -39,6 +39,7 @@
   const OUTCOME_BY_LABEL = Object.fromEntries(Object.entries(OUTCOMES).map(([k, v]) => [v[0], k]));
   const RECORD_MARK = "<!-- hq-decision -->";
   const MAX_FILES_SHOWN = 4, MAX_PATCH_LINES = 40, EXCERPT = 600, LOG_VISIBLE = 5;
+  const MAX_ORDER = 60000, MAX_NOTE = 10000;  // characters; GitHub itself takes 65,536 per record. Never cut a text silently (Cem, 2026-12-25).
 
   const {TEXT, ROSTER} = window.HQ_I18N;
   const AGENT_IDS = ROSTER.map(r => r[0]);
@@ -541,7 +542,7 @@
 
   function suggestForm(key, label) {
     const tr = lang === "tr";
-    return `<form class="suggestform" data-suggest="${esc(key)}" data-label="${esc(label)}"><textarea name="note" rows="2" maxlength="1000" placeholder="${tr ? "Cem'e notun (isteğe bağlı)" : "Your note to Cem (optional)"}"></textarea>` +
+    return `<form class="suggestform" data-suggest="${esc(key)}" data-label="${esc(label)}"><textarea name="note" rows="2" data-max="1000" placeholder="${tr ? "Cem'e notun (isteğe bağlı)" : "Your note to Cem (optional)"}"></textarea>` +
       `<div class="actions"><button class="primary" type="button" data-vote="approve">${tr ? "Onaylansın derim" : "I'd approve"}</button>` +
       `<button class="danger" type="button" data-vote="reject">${tr ? "Reddedilsin derim" : "I'd reject"}</button>` +
       `<button class="ghost" type="button" data-vote="note">${tr ? "Sadece not gönder" : "Send note only"}</button></div></form>`;
@@ -569,15 +570,16 @@
         if (AGENT_IDS.includes(agent)) tasks.push({agent, number: issue.number, title: issue.title, url: issue.html_url, issue});
       }
     }
-    const [comments, openLists, closedLists] = await Promise.all([
+    const [comments, openLists, closedLists, projects] = await Promise.all([
       pool(issues, 6, i => i.comments > 0 ? gh(`repos/${REPORT_REPO}/issues/${i.number}/comments?per_page=1&page=${i.comments}`).then(r => r[r.length - 1] || null) : null),
       openPullsGraphQL(),
       closedPullsCached(),
+      PROJECTS.collect(openIssues),
     ]);
     const reports = issues.map((issue, k) => ({
       agent: agentOfTitle(issue.title), issue_number: issue.number, issue_url: issue.html_url, runs: issue.comments || 0,
       last_report_at: comments[k] ? comments[k].created_at : null, last_report_url: comments[k] ? comments[k].html_url : null,
-      summary: comments[k] ? excerpt(comments[k].body) : "", body: comments[k] ? comments[k].body : "", running: isRunning(issue),
+      summary: comments[k] ? excerpt(comments[k].body) : "", body: comments[k] ? comments[k].body : "", running: isRunning(issue) || (labelsOf(issue).includes(RUNNING_LABEL) && PROJECTS.stillRunning(agentOfTitle(issue.title), projects.orders)),
     })).sort((a, b) => a.issue_number - b.issue_number);
     const pulls = [], agentPrs = [];
     PR_REPOS.forEach((repo, k) => openLists[k].forEach(pr => {
@@ -615,7 +617,7 @@
       readData(STATE_PATH, null).then(r => r.value ? normState(r.value) : {emergency_stop: false, stopped: [], log: []}).catch(() => null),
       fetchUsage(),
     ]);
-    return applyHandled({status: "ok", reports, pulls, tasks, agent_stats: stats, recent, decisions, recipients, workforce, usage, suggestions});
+    return applyHandled({status: "ok", reports, pulls, tasks, agent_stats: stats, recent, decisions, recipients, workforce, usage, suggestions, projects});
   }
 
   // ---------- writes (ports of PullRequestActions, DecisionActions, AgentTasks, RecipientStore, WorkforceStore) ----------
@@ -691,7 +693,7 @@
     agents = [...new Set(agents)].filter(a => AGENT_IDS.includes(a));
     if (!agents.length) throw new Error(t.pick_one);
     text = (text || "").trim();
-    if (!text || text.length > 5000) throw new Error(lang === "tr" ? "Bir metin yaz (en çok 5000 karakter)." : "Write some text (max 5000 characters).");
+    if (!text) throw new Error(lang === "tr" ? "Önce bir metin yaz." : "Write some text first.");
     let attachments = "";
     if (images && images.length) {
       await ensureBranch(ATTACHMENT_BRANCH);
@@ -807,7 +809,7 @@
       `<a class="kpi" href="#team"><span>${esc(t.kpi_brought)}</span><strong>${sum("total")}</strong></a>` +
       `<a class="kpi" href="#team"><span>${esc(t.kpi_approved)}</span><strong>${sum("merged")}</strong></a>` +
       `<a class="kpi" href="#review"><span>${esc(t.kpi_waiting)}</span><strong>${readyPrs(d).length}</strong></a>` +
-      `<a class="kpi" href="#open-work"><span>${esc(t.kpi_tasks)}</span><strong>${new Set(d.tasks.map(x => x.number)).size}</strong></a></section>`;
+      `<a class="kpi" href="#projects"><span>${esc(t.kpi_tasks)}</span><strong>${PROJECTS.count(d)}</strong></a></section>`;
   }
 
   const pendingDecisions = (d) => d.decisions.filter(x => !x.outcome && x.state === "open");
@@ -826,9 +828,9 @@
       {id: "services", label: t.tab_services, ...SERVICES.badge()},
       ...PAGES.ids.map(id => ({id, label: PAGES.title(id), count: ""})),
       {id: "team", label: t.team, count: `${running}/${ROSTER.length}`, live: running > 0, hint: `${running} ${t.nav_running}`},
-      {id: "open-work", label: t.open_work, count: new Set(d.tasks.map(x => x.number)).size},
+      {id: "projects", label: PROJECTS.title("projects"), count: PROJECTS.count(d), live: running > 0 && PROJECTS.count(d) > 0},
+      {id: "periodic", label: PROJECTS.title("periodic"), count: PROJECTS.jobs},
       {id: "new-order", label: t.new_order, count: "+"},
-      {id: "reports", label: t.agent_reports, count: d.reports.length},
       {id: "workforce", label: t.wf_title, count: wf ? ROSTER.length - stopped : "?", alarm: !!(wf && wf.emergency_stop), hint: `${stopped} ${t.wf_stopped_n}`},
       ...(viewer() ? [] : [{id: "recipients", label: t.recipients, count: d.recipients ? d.recipients.length : "?"}]),
     ];
@@ -861,29 +863,6 @@
       `<div class="pagetabs${w.columns ? " " + w.columns : ""}">${w.pages().map(x => button(x, x.id, x.id === on, "page")).join("")}</div>`;
   }
 
-  function openWorkPanel(d) {
-    const running = new Set(d.reports.filter(r => r.running).map(r => r.agent));
-    const rows = new Map();
-    for (const x of d.tasks) {
-      if (!rows.has(x.number)) rows.set(x.number, {issue: x.issue, url: x.url, agents: []});
-      const row = rows.get(x.number);
-      if (!row.agents.includes(x.agent)) row.agents.push(x.agent);
-    }
-    const items = [...rows.entries()].sort((a, b) => b[0] - a[0]).map(([n, row]) => {
-      const w = workSummary(row.issue), many = row.agents.length > 2, busyNow = row.agents.some(a => running.has(a));
-      const who = many ? `<span class="av">${row.agents.length} agent</span>`
-        : row.agents.map(a => `<a class="av${running.has(a) ? " on" : ""}" href="#agent-${a}">${a}</a>`).join("");
-      const chips = many ? `<div class="chips">${row.agents.map(a => `<a class="chip${running.has(a) ? " on" : ""}" href="#agent-${a}">${a}</a>`).join("")}</div>` : "";
-      return `<article class="prcard workcard"><div class="prtop"><div class="who">${who}<div><h3>${esc(w.title)}</h3>` +
-        `<small>#${n} · ${esc(fmtDate(row.issue.created_at))} · ${link(row.url, t.view_github)}</small></div></div>` +
-        `${busyNow ? `<span class="badge check-passing">${esc(t.live)}</span>` : ""}</div>${chips}` +
-        `<div class="fields">${w.fields.map(([k, v]) => `<div><h4>${esc(t[k])}</h4><div class="md clip">${md(v)}</div></div>`).join("")}</div>` +
-        `<details class="workmore" data-work="${n}"><summary>${esc(t.read_all)}</summary><div class="md">${md(w.text)}</div></details></article>`;
-    });
-    return `<section class="panel openwork" id="open-work"><h2 class="withcount">${esc(t.open_work)}<span class="remain${items.length ? " on" : ""}">${items.length}</span></h2>` +
-      `<p class="sub">${esc(t.open_work_sub)}</p>${items.length ? items.join("") : `<p class="muted">${esc(t.none)}</p>`}</section>`;
-  }
-
   function teamPanel(d) {
     const reports = Object.fromEntries(d.reports.map(r => [r.agent, r]));
     const wf = d.workforce || {};
@@ -900,7 +879,7 @@
         `<span class="cnt${myPrs.length ? " on" : ""}">${myPrs.length} ${esc(t.waiting)}</span><span class="cnt${myTasks.length ? " on" : ""}">${myTasks.length} ${esc(t.open_tasks)}</span></span></a>`);
       const none = `<li class="muted">${esc(t.none)}</li>`;
       const prItems = myPrs.map(p => `<li>${link(p.url, `${p.repo} #${p.number} · ${p.title}`)}</li>`).join("") || none;
-      const taskItems = myTasks.map(x => `<li>${link(x.url, `#${x.number} · ${shortTitle(x.title)}`)}</li>`).join("") || none;
+      const taskItems = myTasks.map(x => `<li><a href="#order-${x.number}">${esc(`#${x.number} · ${shortTitle(x.title)}`)}</a></li>`).join("") || none;
       const done = d.recent.filter(r => r.agent === agent).slice(0, 6).map(r =>
         `<li><span class="badge ${r.merged ? "check-passing" : "check-failing"}">${esc(r.merged ? t.merged_tag : t.rejected_tag)}</span> ${link(r.url, `${r.repo} #${r.number} · ${r.title}`)} <small class="muted">${esc(String(r.closed_at || "").slice(0, 10))}</small></li>`).join("") || none;
       details.push(`<section class="panel agentdetail" id="agent-${agent}"><div class="prtop"><div class="who"><span class="av">${agent}</span>` +
@@ -908,7 +887,7 @@
         `<a class="back" href="#team">✕ ${esc(t.close_detail)}</a></div><h4>${esc(t.latest_report)}${report.last_report_at ? ` <small class="muted">${esc(fmtDate(report.last_report_at))}</small>` : ""}</h4>${report.body ? `<div class="md">${md(report.body)}</div>` : `<p>${esc(t.never)}</p>`}<p>${report.issue_url ? link(report.last_report_url || report.issue_url, t.open_report) : ""}</p>` +
         `<div class="fields"><div><h4>${esc(t.agent_prs)}</h4><ul>${prItems}</ul></div><div><h4>${esc(t.agent_tasks)}</h4><ul>${taskItems}</ul></div>` +
         `<div><h4>${esc(t.recent_done)} (${st.merged} ${esc(t.approved)}, ${st.rejected} ${esc(t.rejected)})</h4><ul>${done}</ul></div></div>` +
-        (`<h4>${esc(t.write_agent)}</h4><form class="taskform" data-agent-task="${agent}"><textarea name="text" rows="3" maxlength="5000" required></textarea>` +
+        (`<h4>${esc(t.write_agent)}</h4><form class="taskform" data-agent-task="${agent}"><textarea name="text" rows="3" data-max="${MAX_ORDER}" required></textarea>` +
         `<p class="sub">${esc(t.write_hint)}</p><button class="primary" type="submit">${esc(t.send)}</button></form>`) + `</section>`);
     }
     const running = d.reports.filter(r => r.running).map(r => r.agent);
@@ -958,7 +937,7 @@
       return `<article class="prcard decision" data-card="karar:${Number(x.number)}"><div class="prtop"><div class="who"><span class="av">${who}</span><div><h3>${link(x.url, `#${x.number} · ${x.title}`)}</h3>` +
         `<small>${esc(t.proposer)}: ${who} · ${esc(String(x.created_at || "").slice(0, 10))}</small></div></div></div><div class="fields">${fields}</div>` +
         suggestionHtml(`karar:${x.number}`) + (viewer() ? suggestForm(`karar:${x.number}`, `karar #${x.number} ${x.title}`) :
-        `<form class="decisionform" data-decision="${Number(x.number)}"><textarea name="note" rows="2" maxlength="3000" placeholder="${esc(t.decision_note)}" aria-label="${esc(t.note)}"></textarea>` +
+        `<form class="decisionform" data-decision="${Number(x.number)}"><textarea name="note" rows="2" data-max="${MAX_NOTE}" placeholder="${esc(t.decision_note)}" aria-label="${esc(t.note)}"></textarea>` +
         `<div class="actions"><button class="primary" type="button" data-outcome="approve">${esc(t.approve_d)}</button>` +
         `<button class="danger" type="button" data-outcome="reject">${esc(t.reject_d)}</button><button class="ghost" type="button" data-outcome="answer">${esc(t.answer_d)}</button></div></form>`) + `</article>`;
     }).join("") || `<p class="notice">${esc(t.decisions_none)}</p>${nextUp("review", readyPrs(d).length, t.next_review)}`;
@@ -980,7 +959,7 @@
   function newOrderPanel() {
     const boxes = ROSTER.map(r => `<label class="pick"><input type="checkbox" name="agents" value="${r[0]}"><span><strong>${r[0]}</strong> · ${esc(role(r))}</span></label>`).join("");
     return `<section class="panel neworder" id="new-order"><h2>${esc(t.new_order)}</h2><p class="sub">${esc(t.new_order_hint)}</p>` +
-      `<form class="taskform" data-new-order><textarea name="text" rows="5" maxlength="5000" required></textarea>` +
+      `<form class="taskform" data-new-order><textarea name="text" rows="5" data-max="${MAX_ORDER}" required></textarea>` +
       (viewer() ? "" : `<div class="shots"><label class="ghost shotbtn">${esc(t.add_shot)}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-shot-input hidden></label>` +
       `<span class="muted">${esc(t.shot_hint)}</span><div class="shotlist" data-shot-list></div></div>`) +
       `<div class="pickhead"><h4>${esc(t.pick_agents)}</h4><button type="button" class="ghost" data-select-all>${esc(t.select_all)}</button></div><div class="picks">${boxes}</div>` +
@@ -1016,18 +995,12 @@
     return isNaN(d) ? String(iso || "") : d.toLocaleString(lang === "tr" ? "tr-TR" : "en-CA", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"});
   }
 
-  function reportsPanel(d) {
-    const cards = d.reports.map(r => `<article class="repcard"><div class="prtop"><div class="who"><span class="av">${esc(r.agent)}</span><div>` +
-      `<h3>${esc(r.agent)} <small>· ${esc(roleOf(r.agent))}</small></h3><small>${r.last_report_at ? esc(fmtDate(r.last_report_at)) : esc(t.no_report_yet)} · ${r.runs} ${esc(t.runs).toLowerCase()}</small></div></div>` +
-      `${link(r.last_report_url || r.issue_url, t.open_report)}</div>` +
-      (r.body ? `<details class="repbody"><summary>${esc(r.summary || "")}</summary><div class="md">${md(r.body)}</div></details>` : "") + `</article>`).join("")
-      || `<p class="muted">${esc(t.empty)}</p>`;
-    const other = d.pulls.filter(p => !p.agent).map(p => `<tr><td>—</td><td>${esc(p.repo)} #${p.number}</td><td>${link(p.url, p.title)}</td>` +
-      `<td>${p.draft ? "✓" : ""}</td><td>${esc(p.updated_at || "")}</td></tr>`).join("") || `<tr><td colspan="5">${esc(t.empty)}</td></tr>`;
-    return `<section class="panel" id="reports"><h2>${esc(t.agent_reports)}</h2>${cards}` +
-      `<p>${link("https://github.com/HiJemba/hijemba-hq/issues?q=label%3Aagent-report", t.all_reports)}</p></section>` +
-      `<section class="panel"><h2>${esc(t.other_prs)}</h2><div class="table-wrap"><table><tr><th>${esc(t.agent)}</th><th>${esc(t.repo)}</th><th>${esc(t.pr_title)}</th>` +
-      `<th>${esc(t.draft)}</th><th>UTC</th></tr>${other}</table></div></section>`;
+  // Pull requests that no agent opened; shown under the periodic work, folded into one table.
+  function otherPrsPanel(d) {
+    const rows = d.pulls.filter(p => !p.agent).map(p => `<tr><td>${esc(p.repo)} #${p.number}</td><td>${link(p.url, p.title)}</td>` +
+      `<td>${p.draft ? "✓" : ""}</td><td>${esc(fmtDate(p.updated_at))}</td></tr>`).join("");
+    return `<p>${link("https://github.com/HiJemba/hijemba-hq/issues?q=label%3Aagent-report", t.all_reports)}</p>` + (rows ? `<section class="panel"><h2>${esc(t.other_prs)}</h2><div class="table-wrap"><table><tr><th>${esc(t.repo)}</th><th>${esc(t.pr_title)}</th>` +
+      `<th>${esc(t.draft)}</th><th></th></tr>${rows}</table></div></section>` : "");
   }
 
   function recipientsPanel(d) {
@@ -1086,12 +1059,12 @@
   }
 
   let tab = null;  // id of the open tab
-  const tabOf = (id) => id.startsWith("agent-") ? "team" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : PAGES.worldOf(id) || id;
+  const tabOf = (id) => id.startsWith("agent-") ? "team" : id.startsWith("order-") || id === "open-work" || id === "finished-work" ? "projects" : id === "reports" ? "periodic" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : PAGES.worldOf(id) || id;
   const hashId = () => location.hash.slice(1);
 
   function pages(d) {
-    return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), services: SERVICES.shell(), ...Object.fromEntries(PAGES.ids.map(id => [id, PAGES.shell(id)])), "open-work": openWorkPanel(d),
-            "new-order": newOrderPanel(), reports: reportsPanel(d), workforce: workforcePanel(d), ...(viewer() ? {} : {recipients: recipientsPanel(d)})};
+    return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), services: SERVICES.shell(), ...Object.fromEntries(PAGES.ids.map(id => [id, PAGES.shell(id)])), projects: PROJECTS.projects(d), periodic: PROJECTS.periodic(d) + otherPrsPanel(d),
+            "new-order": newOrderPanel(), workforce: workforcePanel(d), ...(viewer() ? {} : {recipients: recipientsPanel(d)})};
   }
 
   // Shows the open tab's page and, on the team page, the agent named in the address.
@@ -1106,11 +1079,17 @@
   // Top of a page = just under the tab bar, without jumping back up to the logo.
   const toPageTop = () => window.scrollTo(0, Math.min(window.scrollY, $("header").offsetHeight));
 
+  // A link may point into a closed list row: open everything around it first.
+  function reveal(el) {
+    for (let x = el.closest("details"); x; x = x.parentElement && x.parentElement.closest("details")) x.open = true;
+    el.scrollIntoView({block: "start"});
+  }
+
   function go(id) {
     if (!data || !id || !tabList(data).some(x => x.id === tabOf(id))) return;
     tab = tabOf(id);
     showTab();
-    if (id === tab || tab === "services" || PAGES.worldOf(id)) toPageTop(); else { const el = document.getElementById(id); if (el) el.scrollIntoView({block: "start"}); }
+    if (id === tab || tab === "services" || PAGES.worldOf(id)) toPageTop(); else { const el = document.getElementById(id); if (el) reveal(el); }
   }
   window.addEventListener("hashchange", () => go(hashId()));
   document.addEventListener("click", e => {
@@ -1148,11 +1127,14 @@
   }
 
   const SERVICES = window.HQ_SERVICES;  // web/services.js: the "Servisler" page
+  const PROJECTS = window.HQ_PROJECTS;  // web/projects.js: projects and periodic work
   const PAGES = window.HQ_PAGES;  // web/pages.js: pages moved from the admin panel (report, traffic, deploy)
   // People behind the report (people.js): the only call that leaves GitHub. The API checks the key with GitHub and
   // answers only the owner; the key goes in the body so that no address or log ever holds it.
   const people = (path, body) => fetch("https://www.hijemba.com/api/hq/people" + path, {method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, key: token})});
   const servicesContext = {gh, people, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => paintTabs()};
+
+  PROJECTS.use({gh, repo: REPORT_REPO, esc, md, mdInline, link, excerpt, labelsOf, lang: () => lang, agents: AGENT_IDS, role: roleOf, fmtDate, readAt: () => updatedAt, orderText: (issue) => workSummary(issue).text});
 
   function render() {
     const d = data, restore = keepPieces(), ids = tabList(d).map(x => x.id), first = !tab;
@@ -1168,7 +1150,7 @@
     SERVICES.mount(servicesContext, tab === "services");
     PAGES.mount(servicesContext, tab);
     showTab();
-    if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) el.scrollIntoView({block: "start"}); }
+    if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) reveal(el); }
   }
 
   // After an answer, merge or rejection: the card leaves at once and the next one takes its place under the tab bar.
@@ -1265,11 +1247,26 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 3500);
   }
 
+  // A text field shows its length near the limit and says so when the text is too long, instead of cutting it.
+  const num = (n) => Number(n).toLocaleString(lang === "tr" ? "tr-TR" : "en-CA");
+  const tooLong = (el) => lang === "tr" ? `Metin çok uzun: ${num(el.value.length)} karakter, sınır ${num(el.dataset.max)}. Hiçbir şey gönderilmedi; metni kısalt ya da ikiye böl.`
+    : `The text is too long: ${num(el.value.length)} characters, the limit is ${num(el.dataset.max)}. Nothing was sent; shorten or split it.`;
+  function countText(el) {
+    const max = Number(el.dataset.max), n = el.value.length;
+    let out = el.nextElementSibling;
+    if (!out || !out.matches(".textcount")) { out = document.createElement("small"); out.className = "textcount"; el.after(out); }
+    out.classList.toggle("over", n > max);
+    out.textContent = n > Math.min(1000, max * 0.8) ? `${num(n)} / ${num(max)} ${lang === "tr" ? "karakter" : "characters"}` : "";
+  }
+  document.addEventListener("input", (ev) => { if (ev.target.matches && ev.target.matches("textarea[data-max]")) countText(ev.target); });
+
   // ---------- events ----------
   // `finish` (optional) updates the page right after the action, before the slower reload from GitHub.
   const busy = async (button, fn, done, finish) => {
     const form = button.closest("form, article, section");
     const buttons = form ? [...form.querySelectorAll("button")] : [button];
+    const long = form && [...form.querySelectorAll("textarea[data-max]")].find(x => x.value.length > Number(x.dataset.max));
+    if (long) { countText(long); inlineError(button, tooLong(long)); long.focus(); return false; }
     const old = button.textContent; buttons.forEach(b => { b.disabled = true; }); button.textContent = lang === "tr" ? "İşleniyor…" : "Working…";
     if (form) form.dataset.busy = "";
     try { await fn(); }
@@ -1289,6 +1286,7 @@
     if (el.matches("[data-lang]")) { lang = lang === "tr" ? "en" : "tr"; t = TEXT[lang]; localStorage.setItem(LANG_KEY, lang); data ? render() : loginView(); return; }
     if (el.matches("[data-logout]")) { signOut(); return; }
     if (el.matches("[data-reload]")) { start(); return; }
+    if (el.matches("[data-refresh]")) { el.disabled = true; el.textContent = t.loading; await load({quietFail: true}); el.disabled = false; el.textContent = t.reload; return; }  // keeps unsent text
     if (el.matches("[data-select-all]")) {
       const boxes = [...el.closest("form").querySelectorAll("input[name=agents]")]; const all = boxes.every(x => x.checked);
       boxes.forEach(x => { x.checked = !all; }); el.textContent = all ? t.select_all : t.clear_all; return;
@@ -1312,7 +1310,7 @@
         let box = card.querySelector(".rejectbox");
         if (!box) {
           box = document.createElement("div"); box.className = "rejectbox";
-          box.innerHTML = `<textarea rows="2" maxlength="1000" placeholder="${esc(lang === "tr" ? "Neden reddediyorsun? (agent bunu okuyacak)" : "Why are you rejecting it? (the agent will read this)")}"></textarea>` +
+          box.innerHTML = `<textarea rows="2" data-max="1000" placeholder="${esc(lang === "tr" ? "Neden reddediyorsun? (agent bunu okuyacak)" : "Why are you rejecting it? (the agent will read this)")}"></textarea>` +
             `<div class="actions"><button class="danger" type="button" data-pr-reject-confirm>${esc(lang === "tr" ? "Reddet ve kapat" : "Reject and close")}</button>` +
             `<button class="ghost" type="button" data-pr-reject-cancel>${esc(lang === "tr" ? "Vazgeç" : "Cancel")}</button></div>`;
           el.closest(".actions").after(box);
@@ -1433,7 +1431,7 @@
     if (isTyping(document.activeElement)) return false;
     if (document.querySelector("main form[data-dirty]") || shots.length) return false;
     if ([...document.querySelectorAll("main textarea, main input")].some(changed)) return false;
-    return !document.querySelector("main button:disabled:not([data-conflict]), main .prcard details[open], main details.logmore[open], main details.repbody[open], main details.notready[open], main details.workmore[open]");
+    return !document.querySelector("main button:disabled:not([data-conflict]), main .prcard details[open], main details.logmore[open], main details.repbody[open], main details.notready[open], main .tabpage:not([hidden]) details.workmore[open], main .tabpage:not([hidden]) details.pjfin[open], main .tabpage:not([hidden]) details.pjdetail[open], main .tabpage:not([hidden]) details.pjrow.job[open]");
   };
   setInterval(() => { if (quiet()) load({quietFail: true, auto: true}); }, REFRESH_MS);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data && updatedAt && Date.now() - updatedAt > REFRESH_MS && quiet()) load({quietFail: true, auto: true}); });
