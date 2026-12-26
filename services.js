@@ -3,13 +3,15 @@
  * One page per heading (buttons in the tab bar) for every outside service: lights, a test button, fees, usage against limits,
  * what was really paid, and a calendar of everything that expires. The data is a small summary that the
  * admin agent on Cem's computer pushes to the private repo (branch hq-services, services.json); the test
- * button leaves a request on hq-data that the agent picks up within seconds. No secrets reach this page.
+ * button leaves a request on hq-data that the agent picks up within seconds. With the computer off, the same tests run in GitHub
+ * Actions (hq-services.yml, branch hq-cloud-services); each service shows the newer of the two results. No secrets reach this page.
  * Styles that depend on data are set through el.style or SVG, because the page's CSP forbids style="".
  */
 (() => {
   "use strict";
   const REPO = "HiJemba/hijemba-hq", BRANCH = "hq-services", FILE = "services.json", REQUEST = "services-request.json";
   const LOCAL_KEY = "hq-svc-local", DAY = 86400000, ONLINE_MS = 22 * 60000, PICKUP_MS = 75000, RUN_MAX_MS = 6 * 60000;
+  const CLOUD_BRANCH = "hq-cloud-services", CLOUD_FLOW = "hq-services.yml", CLOUD_PICKUP_MS = 5 * 60000, CLOUD_RUN_MAX_MS = 15 * 60000, AUTO_KEY = "hq-svc-auto";
   const GROUPS = [["g_app", ["site", "azure-oauth", "google-oauth", "apple-signin", "google-cloud", "resend", "vonage", "stripe", "cloudflare"]],
                   ["g_infra", ["aws", "supabase", "github", "codemagic"]], ["g_store", ["google-play", "apple-dev"]],
                   ["g_mail", ["domains", "admin-mail", "mailboxes", "gmail"]]];
@@ -38,6 +40,7 @@
   const S = {
     tr: {title: "Servisler", start: "Testi başlat", again: "Yeniden test et", sending: "Bilgisayara iletiliyor…", testing: "Test ediliyor", working: "çalışıyor", last: "Son test", never: "Henüz test yok",
       online: "Bilgisayar açık", offline: "Bilgisayar kapalı", offline_why: "Test bilgisayardan yapılıyor. Bilgisayar açılınca düğme çalışır; aşağıdakiler son bilinen durum.", nopick: "Bilgisayar cevap vermedi. Admin paneli açık mı?",
+      cloud_why: "Bilgisayar gerekmiyor: test GitHub'da yapılır, birkaç dakika sürer.", cloud_sending: "GitHub'a iletiliyor…", cloud_nopick: "GitHub henüz başlamadı. Birkaç dakika sonra sonucu burada görürsünüz.",
       g_app: "Uygulama", g_infra: "Altyapı", g_store: "Mağazalar", g_mail: "Alan adı ve e-posta",
       ok: "Çalışıyor", warn: "Dikkat", fail: "Sorun var", unknown: "Bilinmiyor", busy: "Deneniyor", test_mode: "Test modu",
       open: "Hesabı aç", bill: "Fatura", try: "Kendin dene", only: "Bunu test et", close: "Kapat", owner: "Hesap", local: "Bu bilgisayarda doğru Chrome hesabıyla aç", noprofile: "Bu hesap bu bilgisayardaki Chrome'da ekli değil; düz bağlantı açılır.",
@@ -52,6 +55,7 @@
       u_disk: "Veritabanı", u_connections: "Bağlantı", u_actions: "Otomatik testler", u_build: "Uygulama derleme", u_month: "Mail, bu ay", u_day: "Mail, bugün"},
     en: {title: "Services", start: "Start test", again: "Test again", sending: "Sending to the computer…", testing: "Testing", working: "working", last: "Last test", never: "No test yet",
       online: "Computer on", offline: "Computer off", offline_why: "Tests run from the computer. The button works once it is on; below is the last known state.", nopick: "The computer did not answer. Is the admin panel running?",
+      cloud_why: "No computer needed: the test runs in GitHub and takes a few minutes.", cloud_sending: "Sending to GitHub…", cloud_nopick: "GitHub has not started yet. The result will show here in a few minutes.",
       g_app: "App", g_infra: "Infrastructure", g_store: "Stores", g_mail: "Domains and email",
       ok: "Working", warn: "Attention", fail: "Problem", unknown: "Unknown", busy: "Testing", test_mode: "Test mode",
       open: "Open account", bill: "Billing", try: "Try it yourself", only: "Test this one", close: "Close", owner: "Account", local: "Open with the right Chrome account on this computer", noprofile: "This account is not in Chrome on this computer; a plain link opens.",
@@ -76,7 +80,7 @@
   const ICON = {ok: "✓", warn: "!", fail: "✕", unknown: "?", busy: "…"};
   const TYPE_ICON = {manual: "✋", auto: "↻", pay: "$", end: "■"};
 
-  let ctx = null, root = null, snap = null, error = "", pending = null, month = null, openId = null, openDate = null, timer = null, visible = false, polling = false, calX = 0, tableOpen = false, notice = "", smsNote = null, shownState = "", painted = "", gen = 0;
+  let ctx = null, root = null, snap = null, error = "", pending = null, month = null, openId = null, openDate = null, timer = null, visible = false, polling = false, calX = 0, tableOpen = false, notice = "", smsNote = null, shownState = "", painted = "", gen = 0, cloud = null, noCloud = false;
   const L = () => (ctx && ctx.lang() === "en" ? "en" : "tr");
   const T = (k) => S[L()][k] || k;
   const loc = () => (L() === "tr" ? "tr-TR" : "en-CA");
@@ -92,8 +96,12 @@
   const inDays = (n) => n === 0 ? T("today") : n === 1 ? T("tomorrow") : `${n} ${T("days")}`;
   const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000), f = new Intl.RelativeTimeFormat(loc(), {numeric: "auto"}); return m < 1 ? f.format(0, "minute") : m < 60 ? f.format(-m, "minute") : m < 1440 ? f.format(-Math.round(m / 60), "hour") : f.format(-Math.round(m / 1440), "day"); };
   const item = (id) => snap && snap.items.find(i => i.id === id);
-  const online = () => !!snap && Date.now() - Date.parse(snap.at) < ONLINE_MS;
-  const running = () => { const r = snap && snap.run; return r && !r.finishedAt && Date.now() - Date.parse(r.startedAt) < RUN_MAX_MS ? r : null; };
+  const online = () => !!snap && Date.now() - Date.parse(snap.pcAt || snap.at) < ONLINE_MS;  // about the computer, not about the newest result
+  const ready = () => online() || !!cloud;  // a test can be started, here or in GitHub
+  const sending = () => T(pending && pending.cloud ? "cloud_sending" : "sending");
+  const smsBox = () => { const b = snap && snap.sms; return !b ? null : online() ? b : b.cloud ? {jwk: b.cloud, left: b.cloudLeft} : null; };
+  const live = (r) => !!r && !r.finishedAt && Date.now() - Date.parse(r.startedAt) < (r.cloud ? CLOUD_RUN_MAX_MS : RUN_MAX_MS);  // a run that broke off is over after a while
+  const running = () => snap && live(snap.run) ? snap.run : null;
   function logo(id, size = 26) {
     if (id === "site") return `<svg class="svc-logo" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><g fill="none" stroke="#00AACF" stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.4" ry="10"/><path d="M2 12h20"/></g></svg>`;
     if (id === "azure-oauth") return `<svg class="svc-logo" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path fill="#f25022" d="M1 1h10.5v10.5H1z"/><path fill="#7fba00" d="M12.5 1H23v10.5H12.5z"/><path fill="#00a4ef" d="M1 12.5h10.5V23H1z"/><path fill="#ffb900" d="M12.5 12.5H23V23H12.5z"/></svg>`;
@@ -130,13 +138,13 @@
     const segs = r || sent ? `<circle class="arc run" cx="60" cy="60" r="52" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>`
       : [["ok", good], ["warn", warn], ["fail", bad]].reduce((a, [k, n]) => { if (n) { const len = C * n / items.length; a.html += `<circle class="arc ${k}" cx="60" cy="60" r="52" stroke-dasharray="${Math.max(0, len - 3).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-a.at).toFixed(1)}"/>`; a.at += len; } return a; }, {html: "", at: 0}).html;
     const last = snap.lastTest, when = last && last.at || snap.lastFull;
-    const label = sent ? T("sending") : r ? `${T("testing")} ${done}/${all}` : `▶ ${T(when ? "again" : "start")}`;
+    const label = sent ? sending() : r ? `${T("testing")} ${done}/${all}` : `▶ ${T(when ? "again" : "start")}`;
     const pills = [["fail", bad], ["warn", warn], ["ok", good]].filter(x => x[1]).map(([k, n]) => `<span class="svc-pill ${k}">${lamp(k)}<b>${n}</b> ${esc(T(k))}</span>`).join("");
     return `<section class="svc-hero"><div class="svc-ring" role="img" aria-label="${good}/${items.length} ${esc(T("working"))}"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/>${segs}</svg><div><strong>${r ? done : good}<small>/${all}</small></strong><span>${esc(r || sent ? T("testing") : T("working"))}</span></div></div>
-      <div class="svc-hero-main">${ctx.viewer() ? `<p class="svc-why">${esc(T("readonly"))}</p>` : `<button type="button" class="svc-go" data-svc-test${r || sent || !on ? " disabled" : ""}>${esc(label)}</button>`}
+      <div class="svc-hero-main">${ctx.viewer() ? `<p class="svc-why">${esc(T("readonly"))}</p>` : `<button type="button" class="svc-go" data-svc-test${r || sent || !ready() ? " disabled" : ""}>${esc(label)}</button>`}
       <div class="svc-pills">${pills}</div>
       <div class="svc-meta"><span class="svc-pc ${on ? "on" : ""}">${esc(T(on ? "online" : "offline"))}</span><span>${when ? `${esc(T("last"))}: <b>${esc(ago(when))}</b>` : esc(T("never"))}</span></div>
-      ${notice || !on ? `<p class="svc-why" role="status">${esc(notice || T("offline_why"))}</p>` : ""}</div></section>`;
+      ${notice || !on ? `<p class="svc-why" role="status">${esc(notice || T(ready() ? "cloud_why" : "offline_why"))}</p>` : ""}</div></section>`;
   }
   function tile(it) {
     const s = stateOf(it), top = (it.usage || []).map(u => ({u, p: 100 * u.used / u.limit})).sort((a, b) => b.p - a.p)[0];
@@ -303,9 +311,9 @@
     } else {
       const s = stateOf(it), r = running(), free = !(r || (pending && pending.phase === "sent")), dates = dateList().filter(x => x.id === it.id);
       const lights = it.lights.filter((l, i, all) => all.findIndex(x => x.n === l.n && x.t === l.t) === i).sort((a, b) => "fail warn unknown ok".indexOf(a.s) - "fail warn unknown ok".indexOf(b.s));
-      const sms = it.id === "vonage" && !ctx.viewer() && snap.sms ? `<form class="svc-sms" data-svc-sms><b>${esc(T("sms"))}</b><div><input type="tel" data-svc-phone autocomplete="tel" inputmode="tel" placeholder="${esc(T("sms_ph"))}" aria-label="${esc(T("sms_ph"))}" maxlength="20"><button type="submit"${free && online() && snap.sms.left > 0 ? "" : " disabled"}>${esc(free ? T("sms_go") : T("sending"))}</button></div><small>${esc(T("sms_note"))} ${snap.sms.left} ${esc(T("sms_left"))}.</small>${smsNote ? `<p class="${smsNote.ok ? "ok" : "bad"}" role="status">${esc(smsNote.text)}</p>` : ""}</form>` : "";
+      const box = smsBox() || {left: snap.sms ? snap.sms.left : 0}, sms = it.id === "vonage" && !ctx.viewer() && snap.sms ? `<form class="svc-sms" data-svc-sms><b>${esc(T("sms"))}</b><div><input type="tel" data-svc-phone autocomplete="tel" inputmode="tel" placeholder="${esc(T("sms_ph"))}" aria-label="${esc(T("sms_ph"))}" maxlength="20"><button type="submit"${free && smsBox() && box.left > 0 ? "" : " disabled"}>${esc(free ? T("sms_go") : sending())}</button></div><small>${esc(T("sms_note"))} ${box.left} ${esc(T("sms_left"))}.</small>${smsNote ? `<p class="${smsNote.ok ? "ok" : "bad"}" role="status">${esc(smsNote.text)}</p>` : ""}</form>` : "";
       d.innerHTML = `<div class="svc-sh">${logo(it.id, 34)}<div><h2>${esc(name(it.id))}</h2><span>${esc(BRAND[it.id] || it.name)}</span></div><span class="svc-pill ${s}">${lamp(s)}${esc(s === "warn" && it.testMode ? T("test_mode") : T(s))}</span>${close}</div>
-        <div class="svc-acts">${actions(it)}${ctx.viewer() ? "" : `<button type="button" class="svc-act test" data-svc-one="${esc(it.id)}"${free && online() ? "" : " disabled"}>${esc(free ? "▶ " + T("only") : T("testing"))}</button>`}</div>${notice ? `<p class="svc-why">${esc(notice)}</p>` : ""}
+        <div class="svc-acts">${actions(it)}${ctx.viewer() ? "" : `<button type="button" class="svc-act test" data-svc-one="${esc(it.id)}"${free && ready() ? "" : " disabled"}>${esc(free ? "▶ " + T("only") : T("testing"))}</button>`}</div>${notice ? `<p class="svc-why">${esc(notice)}</p>` : ""}
         <div class="svc-facts">${feeChip(it)}${it.balance ? `<span class="svc-fee">${esc(T(it.balance.credit ? "credit" : "balance"))} ${cash(it.balance.left, it.balance.cur)}</span>` : ""}${it.at ? `<span class="svc-fee">${esc(T("last"))}: ${esc(ago(it.at))}</span>` : ""}</div>
         <ul class="svc-lights">${lights.map(l => `<li class="${l.s}">${lamp(l.s)}<span>${esc(l.n)}${l.s !== "ok" && l.t ? `<small>${esc(l.t)}</small>` : ""}</span></li>`).join("")}</ul>
         ${sms}${(it.usage || []).map(u => { const p = 100 * u.used / u.limit; return `<div class="svc-use"><span>${esc(usageName(u))}</span><b>${esc(usageText(u))}</b>${bar(p, level(p))}</div>`; }).join("")}
@@ -331,14 +339,30 @@
     }
     return s;
   }
+  // Every service shows its newer result, with the dates that came with it; the rest comes from the newer file.
+  function merge(pc, cl) {
+    if (!cl) return {...pc, pcAt: pc.at};
+    const t = (v) => Date.parse(v) || 0, theirs = new Map(cl.items.map(i => [i.id, i])), from = {};
+    const items = pc.items.map(i => { const c = theirs.get(i.id), use = c && t(c.at) > t(i.at); from[i.id] = use ? cl : pc; return use ? c : i; });
+    const dates = [...Object.entries(from).flatMap(([id, f]) => (f.dates || []).filter(d => d.id === id)), ...(pc.dates || []).filter(d => !from[d.id])].sort((a, b) => a.date.localeCompare(b.date));
+    const runs = [pc.run, cl.run].filter(Boolean).sort((a, b) => live(a) - live(b) || t(a.startedAt) - t(b.startedAt)), test = [pc.lastTest, cl.lastTest].filter(Boolean).sort((a, b) => t(a.at) - t(b.at));
+    return {...pc, pcAt: pc.at, items, dates, run: runs.pop() || null, lastTest: test.pop() || null, lastFull: t(cl.lastFull) > t(pc.lastFull) ? cl.lastFull : pc.lastFull,
+      payments: t(cl.at) > t(pc.at) ? cl.payments : pc.payments, sms: pc.sms && {...pc.sms, cloud: cl.sms && cl.sms.cloud, cloudLeft: cl.sms ? cl.sms.left : 0}};
+  }
+  // Nobody needs to press anything for a daily test: with the computer off, opening the page starts one when the last is a day old.
+  function daily() {
+    if (!visible || !ctx || ctx.viewer() || online() || !cloud || pending || running() || Date.now() - Math.max(Date.parse(snap.lastFull) || 0, snap.lastTest && snap.lastTest.full ? Date.parse(snap.lastTest.at) : 0) < DAY || Date.now() - Number(localStorage.getItem(AUTO_KEY)) < DAY / 4) return;
+    localStorage.setItem(AUTO_KEY, String(Date.now())); request("test", null);
+  }
   async function pull() {
     if (!ctx || polling) return;
     polling = true; const g = gen;
     try {
-      const res = await ctx.gh(`repos/${REPO}/contents/${FILE}?ref=${BRANCH}`);
-      if (g !== gen) return;
-      const next = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(res.content || "").replace(/\s/g, "")), c => c.charCodeAt(0))));
-      const was = shownState; snap = clean(next); error = ""; shownState = `${snap.at}|${online()}|${!!running()}`;  // the computer can go quiet without a new snapshot
+      const read = async (branch) => { const res = await ctx.gh(`repos/${REPO}/contents/${FILE}?ref=${branch}`); return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(res.content || "").replace(/\s/g, "")), c => c.charCodeAt(0)))); };
+      const wait = noCloud || (pending && !pending.cloud);  // while the computer works on a request, only its file changes
+      const [next, cl] = await Promise.all([read(BRANCH), wait ? null : read(CLOUD_BRANCH).catch(e => { if (e.status === 404 && g === gen) noCloud = true; return null; })]);
+      if (g !== gen) return; if (cl) cloud = cl;
+      const was = shownState; snap = clean(merge(next, cloud)); error = ""; if (running() && notice === T("cloud_nopick")) notice = ""; shownState = `${snap.pcAt}|${cloud && cloud.at}|${online()}|${!!running()}`;  // the computer can go quiet without a new snapshot
       const changed = shownState !== was;
       const r = snap.run, mine = pending && r && r.id === pending.id;
       if (mine && pending.phase === "sent") pending.phase = "seen";
@@ -348,25 +372,27 @@
         pending = null;
       }
       if (changed) refresh();
+      daily();
     } catch (e) {
       if (g !== gen) return;
       if (!snap) { error = e.status === 404 ? T("nodata") : String(e.message || e); paint(); }
     } finally { polling = false; }
-    if (pending && pending.phase === "sent" && Date.now() - pending.at > PICKUP_MS) { pending = null; notice = T("nopick"); refresh(); }
-    if (pending && Date.now() - pending.at > RUN_MAX_MS) { pending = null; refresh(); }
+    if (pending && pending.phase === "sent" && Date.now() - pending.at > (pending.cloud ? CLOUD_PICKUP_MS : PICKUP_MS)) { notice = T(pending.cloud ? "cloud_nopick" : "nopick"); pending = null; refresh(); }
+    if (pending && Date.now() - pending.at > (pending.cloud ? CLOUD_RUN_MAX_MS : RUN_MAX_MS)) { pending = null; refresh(); }
   }
   function schedule() {
     clearTimeout(timer); if (!ctx) return;
-    const fast = pending || running();
-    timer = setTimeout(async () => { if (document.visibilityState === "visible" && (visible || fast)) await pull(); schedule(); }, fast ? 2500 : 60000);
+    const fast = pending || running(), slow = fast && fast.cloud;
+    timer = setTimeout(async () => { if (document.visibilityState === "visible" && (visible || fast)) await pull(); schedule(); }, fast ? (slow ? 5000 : 2500) : 60000);
   }
   async function request(kind, ids, to) {
     if (pending || running()) return;
     notice = ""; const id = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join("");
-    pending = {id, kind, ids: ids || (kind === "sms" ? ["vonage"] : null), at: Date.now(), phase: "sent"}; refresh(); schedule();
+    pending = {id, kind, ids: ids || (kind === "sms" ? ["vonage"] : null), at: Date.now(), phase: "sent", cloud: !online()}; refresh(); schedule();
     // After a sign-out this request must stop: it may not be written with the next person's key.
     const g = gen, by = ctx.actor(), c = ctx, alive = () => { if (g !== gen) throw new Error("signed out"); };
     try {
+      if (pending.cloud) { await c.gh(`repos/${REPO}/actions/workflows/${CLOUD_FLOW}/dispatches`, {method: "POST", body: {ref: "main", inputs: {kind, ids: (ids || []).join(), request: id, by: String(by || ""), to: to || ""}}}); return; }
       await c.ensureData(); alive();
       for (let k = 0; ; k++) {
         const cur = await c.readData(REQUEST, null); alive();
@@ -378,8 +404,8 @@
   async function sendSms(raw) {
     const n = raw.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(n)) { smsNote = {ok: false, text: T("bad_number")}; sheet(); return; }
-    smsNote = null; const g = gen;
-    const key = await crypto.subtle.importKey("jwk", snap.sms.jwk, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
+    smsNote = null; const g = gen, box0 = smsBox(); if (!box0) return;
+    const key = await crypto.subtle.importKey("jwk", box0.jwk, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
     const box = new Uint8Array(await crypto.subtle.encrypt({name: "RSA-OAEP"}, key, new TextEncoder().encode("1" + n)));
     if (g !== gen) return;
     await request("sms", null, btoa(String.fromCharCode(...box)));
@@ -427,12 +453,12 @@
     },
     shown(isOpen) { const was = visible; visible = isOpen; if (isOpen && (!was || painted !== section())) paint(); if (isOpen && !was) pull().then(schedule); },
     tabs, section,
-    reset() { gen++; clearTimeout(timer); timer = null; const d = document.getElementById("svc-sheet"); if (d) d.remove(); ctx = null; root = null; snap = null; shownState = ""; pending = null; month = null; openId = null; openDate = null; notice = ""; visible = false; },
+    reset() { gen++; clearTimeout(timer); timer = null; const d = document.getElementById("svc-sheet"); if (d) d.remove(); ctx = null; root = null; snap = null; cloud = null; noCloud = false; shownState = ""; pending = null; month = null; openId = null; openDate = null; notice = ""; visible = false; },
     badge() { if (!snap) return {count: "…"}; const n = (s) => snap.items.filter(i => i.state === s).length, bad = n("fail"); return {count: bad || `${n("ok")}/${snap.items.length}`, alarm: bad > 0, live: !!running()}; },
     // Shared with pages.js (pages moved from the admin panel): same look, same numbers, same agent.
     kit: {esc, num, cash, ago, lamp, logo, loc},
     known: () => !!snap, online, publicKey: () => snap && snap.sms && snap.sms.jwk, link: (id) => { const it = item(id); return it ? href(it, "account") : ""; },
     poke: () => { if (!visible) pull(); },
-    _test: {clean, set: (s) => { snap = s; }, dateList, payData, splitOf},
+    _test: {clean, merge, set: (s) => { snap = s; }, dateList, payData, splitOf},
   };
 })();
