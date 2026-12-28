@@ -97,9 +97,9 @@
   const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000), f = new Intl.RelativeTimeFormat(loc(), {numeric: "auto"}); return m < 1 ? f.format(0, "minute") : m < 60 ? f.format(-m, "minute") : m < 1440 ? f.format(-Math.round(m / 60), "hour") : f.format(-Math.round(m / 1440), "day"); };
   const item = (id) => snap && snap.items.find(i => i.id === id);
   const online = () => !!snap && Date.now() - Date.parse(snap.pcAt || snap.at) < ONLINE_MS;  // about the computer, not about the newest result
-  const ready = () => online() || !!cloud;  // a test can be started, here or in GitHub
+  const ready = () => !noCloud || online();  // tests run in GitHub (Cem, 2026-12-28: never ask the computer); the computer only while GitHub has no result file at all
   const sending = () => T(pending && pending.cloud ? "cloud_sending" : "sending");
-  const smsBox = () => { const b = snap && snap.sms; return !b ? null : online() ? b : b.cloud ? {jwk: b.cloud, left: b.cloudLeft} : null; };
+  const smsBox = () => { const b = snap && snap.sms; return !b ? null : b.cloud ? {jwk: b.cloud, left: b.cloudLeft} : online() ? b : null; };
   const live = (r) => !!r && !r.finishedAt && Date.now() - Date.parse(r.startedAt) < (r.cloud ? CLOUD_RUN_MAX_MS : RUN_MAX_MS);  // a run that broke off is over after a while
   const running = () => snap && live(snap.run) ? snap.run : null;
   function logo(id, size = 26) {
@@ -143,8 +143,8 @@
     return `<section class="svc-hero"><div class="svc-ring" role="img" aria-label="${good}/${items.length} ${esc(T("working"))}"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/>${segs}</svg><div><strong>${r ? done : good}<small>/${all}</small></strong><span>${esc(r || sent ? T("testing") : T("working"))}</span></div></div>
       <div class="svc-hero-main">${ctx.viewer() ? `<p class="svc-why">${esc(T("readonly"))}</p>` : `<button type="button" class="svc-go" data-svc-test${r || sent || !ready() ? " disabled" : ""}>${esc(label)}</button>`}
       <div class="svc-pills">${pills}</div>
-      <div class="svc-meta"><span class="svc-pc ${on ? "on" : ""}">${esc(T(on ? "online" : "offline"))}</span><span>${when ? `${esc(T("last"))}: <b>${esc(ago(when))}</b>` : esc(T("never"))}</span></div>
-      ${notice || !on ? `<p class="svc-why" role="status">${esc(notice || T(ready() ? "cloud_why" : "offline_why"))}</p>` : ""}</div></section>`;
+      <div class="svc-meta">${noCloud ? `<span class="svc-pc ${on ? "on" : ""}">${esc(T(on ? "online" : "offline"))}</span>` : ""}<span>${when ? `${esc(T("last"))}: <b>${esc(ago(when))}</b>` : esc(T("never"))}</span></div>
+      ${notice || !noCloud || !on ? `<p class="svc-why" role="status">${esc(notice || T(noCloud ? "offline_why" : "cloud_why"))}</p>` : ""}</div></section>`;
   }
   function tile(it) {
     const s = stateOf(it), top = (it.usage || []).map(u => ({u, p: 100 * u.used / u.limit})).sort((a, b) => b.p - a.p)[0];
@@ -388,7 +388,8 @@
   async function request(kind, ids, to) {
     if (pending || running()) return;
     notice = ""; const id = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join("");
-    pending = {id, kind, ids: ids || (kind === "sms" ? ["vonage"] : null), at: Date.now(), phase: "sent", cloud: !online()}; refresh(); schedule();
+    pending = {id, kind, ids: ids || (kind === "sms" ? ["vonage"] : null), at: Date.now(), phase: "sent", cloud: kind === "sms" ? !!(snap.sms && snap.sms.cloud) : !noCloud};  // an SMS number is locked with the key of the one that sends it
+    refresh(); schedule();
     // After a sign-out this request must stop: it may not be written with the next person's key.
     const g = gen, by = ctx.actor(), c = ctx, alive = () => { if (g !== gen) throw new Error("signed out"); };
     try {
