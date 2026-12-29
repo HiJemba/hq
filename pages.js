@@ -250,7 +250,10 @@
   // A step deployed from GitHub after the computer's own last deploy: the computer does not know about it, GitHub's state is the right one.
   const TWIN = {frontendVersion: "site", supabase: "database", awsEb: "api", frontendS3: "site", cfInvalidate: "site", codemagic: "ios", androidDeploy: "android"};
   const LOCAL = ["mig_local", "mig_remote", "fn_changed", "not_pushed"]; // about files on the computer: a deploy from GitHub does not settle these
-  const byCloud = (s) => s.state === "ok" || LOCAL.includes(s.code) || (s.state === "busy" && !pcOff()) ? null : CLOUD.after(TWIN[s.id], [s.db, s.fn, s.at].filter(Boolean).sort().pop());
+  // AWS stamps the new server version shortly after GitHub's job has ended. "Old version" means the server runs another version
+  // than the computer's last one, so a deploy from GitHub in those minutes is the one that is live.
+  const ownDate = (s) => { const at = [s.db, s.fn, s.at].filter(Boolean).sort().pop(); return at && s.code === "old_version" ? new Date(Date.parse(at) - 10 * 60000).toISOString() : at; };
+  const byCloud = (s) => s.state === "ok" || LOCAL.includes(s.code) || (s.state === "busy" && !pcOff()) ? null : CLOUD.after(TWIN[s.id], ownDate(s));
   const stepState = (s) => { if (flying(s.id)) return "busy"; const c = byCloud(s); return c ? c.s : s.state === "busy" && pcOff() ? "unknown" : s.state; };
   // Supabase has two dates, database change and functions: the newer one is its last deploy.
   const liveAt = (s) => { const c = byCloud(s); return c ? c.at : [s.db, s.fn].filter(Boolean).sort().pop() || s.at; };
