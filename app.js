@@ -836,6 +836,10 @@
   // Page tabs (Cem, 2026-12-22): equal-size buttons with their number underneath, always on screen;
   // the open one is green. Each tab shows only its own page, so nothing has to be scrolled for.
   function tabList(d) {
+    const list = hqTabs(d), pages = list.filter(x => x.id !== "services" && !PAGES.ids.includes(x.id)).length + SERVICES.tabs().length + PAGES.ids.reduce((n, id) => n + PAGES.tabs(id).length, 0);
+    return [...list, {id: "guide", label: GUIDE.title(), count: GUIDE.count(pages + 1)}];
+  }
+  function hqTabs(d) {
     const running = d.reports.filter(r => r.running).length, wf = d.workforce;
     const stopped = wf ? (wf.emergency_stop ? ROSTER.length : wf.stopped.length) : 0;
     return [
@@ -861,7 +865,7 @@
     return [
       {id: "outside", label: t.tab_services, href: "services", open: outside, pages: SERVICES.tabs, on: SERVICES.section, columns: "five", ...SERVICES.badge()},
       ...PAGES.ids.map(id => ({id, label: PAGES.title(id), href: id, open: moved === id, pages: () => PAGES.tabs(id), on: () => PAGES.section(id), columns: ["", "", "two", "", "", "five"][PAGES.tabs(id).length], ...PAGES.badge(id)})),
-      {id: "hq", label: t.tab_hq, href: hqTab, open: !outside && !moved, pages: () => tabList(d).filter(x => x.id !== "services" && !PAGES.ids.includes(x.id)), on: () => tab, count: pendingDecisions(d).length + readyPrs(d).length, todo: true},
+      {id: "hq", label: t.tab_hq, href: hqTab, open: !outside && !moved, pages: () => tabList(d).filter(x => x.id !== "services" && !PAGES.ids.includes(x.id)), on: () => tab, columns: viewer() ? "" : "five hq", count: pendingDecisions(d).length + readyPrs(d).length, todo: true},
     ];
   }
 
@@ -1075,12 +1079,12 @@
   }
 
   let tab = null;  // id of the open tab
-  const tabOf = (id) => id.startsWith("agent-") ? "team" : id.startsWith("order-") || id.startsWith("report-") || id === "open-work" || id === "finished-work" ? "projects" : id === "reports" ? "periodic" : id === "decision-log" ? "decisions" : id.startsWith("svc-") ? "services" : PAGES.worldOf(id) || id;
+  const tabOf = (id) => id.startsWith("agent-") ? "team" : id.startsWith("order-") || id.startsWith("report-") || id === "open-work" || id === "finished-work" ? "projects" : id === "reports" ? "periodic" : id === "decision-log" ? "decisions" : id.startsWith("guide/") ? "guide" : id.startsWith("svc-") ? "services" : PAGES.worldOf(id) || id;
   const hashId = () => location.hash.slice(1);
 
   function pages(d) {
     return {decisions: decisionsPanel(d) + decisionLogPanel(d), review: reviewPanel(d), team: kpis(d) + teamPanel(d), services: SERVICES.shell(), ...Object.fromEntries(PAGES.ids.map(id => [id, PAGES.shell(id)])), projects: PROJECTS.projects(d), periodic: PROJECTS.periodic(d) + otherPrsPanel(d),
-            "new-order": newOrderPanel(), workforce: workforcePanel(d), ...(viewer() ? {} : {recipients: recipientsPanel(d)})};
+            "new-order": newOrderPanel(), workforce: workforcePanel(d), guide: GUIDE.shell(), ...(viewer() ? {} : {recipients: recipientsPanel(d)})};
   }
 
   // Shows the open tab's page and, on the team page, the agent named in the address.
@@ -1090,6 +1094,7 @@
     paintTabs();
     SERVICES.shown(tab === "services");
     PAGES.shown(tab);
+    GUIDE.shown(tab === "guide");
   }
 
   // Top of a page = just under the tab bar, without jumping back up to the logo.
@@ -1105,7 +1110,7 @@
     if (!data || !id || !tabList(data).some(x => x.id === tabOf(id))) return;
     tab = tabOf(id);
     showTab();
-    if (id === tab || tab === "services" || PAGES.worldOf(id)) toPageTop(); else { const el = document.getElementById(id); if (el) reveal(el); }
+    if (id === tab || tab === "services" || tab === "guide" || PAGES.worldOf(id)) toPageTop(); else { const el = document.getElementById(id); if (el) reveal(el); }
   }
   window.addEventListener("hashchange", () => go(hashId()));
   document.addEventListener("click", e => {
@@ -1149,12 +1154,16 @@
   const SERVICES = window.HQ_SERVICES;  // web/services.js: the "Servisler" page
   const PROJECTS = window.HQ_PROJECTS;  // web/projects.js: projects and periodic work
   const PAGES = window.HQ_PAGES;  // web/pages.js: pages moved from the admin panel (report, traffic, deploy)
+  const GUIDE = window.HQ_GUIDE;  // web/guide.js: slides that explain every page, and their PDF
   // People behind the report (people.js): the only call that leaves GitHub. The API checks the key with GitHub and
   // answers only the owner; the key goes in the body so that no address or log ever holds it.
   const people = (path, body) => fetch("https://www.hijemba.com/api/hq/people" + path, {method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, key: token})});
-  const servicesContext = {gh, people, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => paintTabs()};
+  const servicesContext = {gh, people, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => { paintTabs(); if (tab === "guide") GUIDE.fresh(); }};
 
   PROJECTS.use({gh, repo: REPORT_REPO, esc, md, mdInline, link, excerpt, labelsOf, lang: () => lang, agents: AGENT_IDS, role: roleOf, fmtDate, readAt: () => updatedAt, orderText: (issue) => workSummary(issue).text, viewer, suggestForm, suggestionHtml});
+  // The slides follow the panel itself: its pages with their names and numbers, the agents and the stop switch.
+  GUIDE.use({lang: () => lang, roster: () => ROSTER.map(r => [r[0], role(r), sched(r)]), names: (id) => SERVICES.names(id), stopped: () => !!(data && data.workforce && data.workforce.emergency_stop),
+    worlds: () => worlds(data).map(w => ({label: w.label, pages: w.pages().map(p => ({id: p.id, label: p.label, count: p.count}))}))});
 
   function render() {
     const d = data, restore = keepPieces(), ids = tabList(d).map(x => x.id), first = !tab;
@@ -1169,6 +1178,7 @@
     paintUsage(d);
     SERVICES.mount(servicesContext, tab === "services");
     PAGES.mount(servicesContext, tab);
+    GUIDE.mount();
     showTab();
     if (first && hashId() !== tab) { const el = document.getElementById(hashId()); if (el && !el.closest("[hidden]")) reveal(el); }
   }
@@ -1224,7 +1234,7 @@
 
   function signOut(message) {
     // Answers read with this person's key must not reach whoever signs in next in the same tab.
-    SERVICES.reset(); PAGES.reset();
+    SERVICES.reset(); PAGES.reset(); GUIDE.reset();
     etags.clear(); patchCache.clear(); closedCache = null; handled.clear(); shots.splice(0);
     rateResetAt = null; clearTimeout(showRateLimit.timer);
     session++; token = ""; me = null; localStorage.removeItem(NAME_KEY); localStorage.removeItem(ROLE_KEY); data = null; localStorage.removeItem(TOKEN_KEY); loginView(message);

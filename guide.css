@@ -1,0 +1,36 @@
+/* Slides that explain the panel (guide.js; Cem, 2026-12-29). */
+.gd-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:.6rem 1.2rem;margin-bottom:.9rem}
+.gd-head h2{margin:0 0 .2rem}.gd-head .sub{margin:0;color:var(--muted)}
+.gd-pdf{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}.gd-pdf span:empty{display:none}.gd-pdf button{order:1;min-height:44px;margin:0}
+.panel button.primary[data-guide]{background:#087f5b;border-color:#087f5b;color:#fff}
+.gd-slide{min-height:520px;padding:1.5rem 1.8rem;border:1px solid var(--line);border-top:6px solid var(--navy);border-radius:14px;background:#fff;box-shadow:0 6px 24px var(--shadow)}
+.gd-top{display:flex;justify-content:space-between;gap:1rem;color:#087f5b;font-size:.85rem;font-weight:800}.gd-top span:last-child{color:var(--muted);white-space:nowrap}
+.gd .gd-slide h3{margin:.3rem 0 .5rem;font-size:1.9rem;line-height:1.2;color:var(--navy);overflow-wrap:anywhere}
+.gd-what{margin:0 0 1.2rem;font-size:1.12rem;max-width:62rem}
+.gd-body{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1.5rem 2rem;align-items:start}
+.gd-text h4,.gd-cols h4{margin:0 0 .4rem;color:var(--blue);font-size:1rem}.gd-text ul,.gd-cols ul{list-style:none;margin:0 0 1.2rem;padding:0}
+.gd-text li{position:relative;padding-left:1.1rem;margin:.45rem 0;font-size:1.02rem}.gd-text li:before{content:"";position:absolute;left:0;top:.55em;width:8px;height:8px;border-radius:50%;background:var(--teal)}
+.gd-side svg{display:block;width:100%;height:auto;padding:.6rem;border-radius:12px;background:var(--bg)}
+.gd-num{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .7rem;margin:.8rem 0;color:var(--muted)}.gd-num strong{color:#087f5b;font-size:1.7rem;line-height:1.2}.gd-num span{flex:1 1 9rem}
+.gd-note{margin:.6rem 0;font-weight:700;color:var(--warn)}
+.gd-note.calm{font-weight:400;color:var(--muted)}
+.gd-go{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.gd-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem;margin-top:1rem}.gd-cols>div{padding:.9rem 1rem;border:1px solid var(--line);border-radius:12px;background:#F4FBFF}
+.gd-cols h4{color:var(--navy)}.gd-cols li{margin:.4rem 0}.gd-cols ul{margin:0}
+.gd-cols.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}.gd-cols.wide li{display:grid;grid-template-columns:5.2rem minmax(0,1fr) auto;gap:.5rem;align-items:baseline}.gd-cols b{color:var(--blue)}.gd-cols small{color:var(--muted)}
+.gd-cover{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2rem;align-items:center;border-top:1px solid var(--line);border-left:16px solid var(--navy)}
+.gd-cover img{height:42px;width:auto}.gd .gd-cover h3{margin:1.4rem 0 .5rem;font-size:2.5rem}.gd-cover p{font-size:1.15rem;color:var(--muted)}.gd-cover small{color:#087f5b;font-size:1rem;font-weight:800}
+.gd-nav{display:grid;grid-template-columns:auto minmax(0,24rem) auto;justify-content:center;gap:.6rem;margin-top:.9rem}
+.gd-nav button,.gd-nav select{min-height:46px;margin:0}.gd-nav select{width:100%;padding:0 .7rem;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--navy);font:inherit;font-weight:700}
+.gd-nav [aria-disabled=true]{opacity:.45;cursor:default}
+.gd-checked{margin:.8rem 0 0;text-align:center;color:var(--muted);font-size:.82rem}
+/* Nine HQ pages stay in two rows on a phone; a three-line name needs a little more height. */
+@media(max-width:900px){#tabs .pagetabs.hq a{height:64px}}
+@media(max-width:800px){
+  .gd-pdf,.gd-pdf button{width:100%}
+  .gd-slide{min-height:0;padding:1rem}.gd .gd-slide h3{font-size:1.45rem}.gd-what{font-size:1.03rem}
+  .gd-body,.gd-cover{grid-template-columns:minmax(0,1fr)}.gd-side svg{max-width:340px;margin:auto}.gd-cover{border-left-width:10px}.gd .gd-cover h3{font-size:1.8rem;margin-top:1rem}
+  .gd-cols:not(.wide){grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6rem}.gd-cols>div{padding:.7rem}
+  .gd-cols.wide li{grid-template-columns:4.6rem minmax(0,1fr)}.gd-cols.wide small{grid-column:2}
+  .gd-nav{grid-template-columns:1fr 1fr}.gd-nav select{grid-column:1/-1;grid-row:1}
+}
