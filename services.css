@@ -193,3 +193,5 @@ a.hqp-kpi strong::after{content:"›";float:right;color:var(--cyan)}.hqp-funnel 
 .hqt-acts{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1rem}.svc .hqt-acts button{flex:1 1 140px;min-height:60px;border:0;border-radius:16px;font-size:1.2rem;font-weight:800;color:#fff}.svc .hqt-acts .on{background:#0a7f58}.svc .hqt-acts .off{background:#b3261e}.svc .hqt-acts button:disabled{background:#8fa3b5;opacity:1}
 .hqt-login{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}.hqt-login li{display:flex;flex-wrap:wrap;gap:.2rem .8rem}.hqt-login span{min-width:5.5rem}.hqt-code{margin:.7rem 0;font-size:2.2rem;font-weight:800;letter-spacing:.12em}
 .svc .hqt-steps a{display:flex;align-items:center;gap:.8rem;min-height:72px;padding:.7rem .9rem;border:2px solid var(--line);border-radius:18px;background:#fff;color:var(--ink);text-decoration:none}.svc .hqt-steps .busy small{color:#0b6f8a}.svc .hqt-steps .fail small{color:var(--bad)}
+/* Amounts with cents fit in the narrow test-money boxes when seven boxes share a row. */
+@media (min-width:761px){.hqp-kpi.test strong{font-size:1.6rem}}

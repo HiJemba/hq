@@ -177,3 +177,6 @@ button.pjbox{cursor:pointer}button.pjbox[aria-expanded=true]{outline:3px solid v
   .pjread tr{margin:.6rem 0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}.pjread td{border:0;border-top:1px solid #e3f0f8;padding:.45rem .7rem}.pjread td:first-child{border-top:0;background:#F4FBFF}.pjread td:empty{display:none}
   .pjread td:before{content:attr(data-label);display:block;color:var(--muted);font-size:.75rem;font-weight:700}
 }
+
+/* Result badges in tables stay on one line ("Onaylandı" was cut in two). */
+.decisionlog td .badge,.workforce td .badge{white-space:nowrap}
