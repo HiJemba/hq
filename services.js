@@ -454,6 +454,7 @@
     },
     shown(isOpen) { const was = visible; visible = isOpen; if (isOpen && (!was || painted !== section())) paint(); if (isOpen && !was) pull().then(schedule); },
     tabs, section,
+    names: (id) => (GROUPS.find(x => x[0] === GROUP_TAB[id]) || ["", []])[1].map(name),  // for the slides (guide.js)
     reset() { gen++; clearTimeout(timer); timer = null; const d = document.getElementById("svc-sheet"); if (d) d.remove(); ctx = null; root = null; snap = null; cloud = null; noCloud = false; shownState = ""; pending = null; month = null; openId = null; openDate = null; notice = ""; visible = false; },
     badge() { if (!snap) return {count: "…"}; const n = (s) => snap.items.filter(i => i.state === s).length, bad = n("fail"); return {count: bad || `${n("ok")}/${snap.items.length}`, alarm: bad > 0, live: !!running()}; },
     // Shared with pages.js (pages moved from the admin panel): same look, same numbers, same agent.
