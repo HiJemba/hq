@@ -39,7 +39,7 @@
   };
   const S = {
     tr: {title: "Servisler", start: "Testi başlat", again: "Yeniden test et", sending: "Bilgisayara iletiliyor…", testing: "Test ediliyor", working: "çalışıyor", last: "Son test", never: "Henüz test yok",
-      online: "Bilgisayar açık", offline: "Bilgisayar kapalı", offline_why: "Test bilgisayardan yapılıyor. Bilgisayar açılınca düğme çalışır; aşağıdakiler son bilinen durum.", nopick: "Bilgisayar cevap vermedi. Admin paneli açık mı?",
+      online: "Bilgisayar açık", offline: "Bilgisayar kapalı", offline_why: "Test bilgisayardan yapılıyor. Bilgisayar açılınca düğme çalışır; aşağıdakiler son bilinen durum.", nopick: "Bilgisayar cevap vermedi. Bilgisayar açık mı?",
       cloud_why: "Bilgisayar gerekmiyor: test GitHub'da yapılır, birkaç dakika sürer.", cloud_sending: "GitHub'a iletiliyor…", cloud_nopick: "GitHub henüz başlamadı. Birkaç dakika sonra sonucu burada görürsünüz.",
       g_app: "Uygulama", g_infra: "Altyapı", g_store: "Mağazalar", g_mail: "Alan adı ve e-posta",
       ok: "Çalışıyor", warn: "Dikkat", fail: "Sorun var", unknown: "Bilinmiyor", busy: "Deneniyor", test_mode: "Test modu",
@@ -54,7 +54,7 @@
       nodata: "Bilgisayardaki ajan henüz bilgi göndermedi.", readonly: "Testi yalnız yönetici başlatabilir.", done_ok: "Test bitti", failed: "Test başlatılamadı",
       u_disk: "Veritabanı", u_connections: "Bağlantı", u_actions: "Otomatik testler", u_build: "Uygulama derleme", u_month: "Mail, bu ay", u_day: "Mail, bugün"},
     en: {title: "Services", start: "Start test", again: "Test again", sending: "Sending to the computer…", testing: "Testing", working: "working", last: "Last test", never: "No test yet",
-      online: "Computer on", offline: "Computer off", offline_why: "Tests run from the computer. The button works once it is on; below is the last known state.", nopick: "The computer did not answer. Is the admin panel running?",
+      online: "Computer on", offline: "Computer off", offline_why: "Tests run from the computer. The button works once it is on; below is the last known state.", nopick: "The computer did not answer. Is it switched on?",
       cloud_why: "No computer needed: the test runs in GitHub and takes a few minutes.", cloud_sending: "Sending to GitHub…", cloud_nopick: "GitHub has not started yet. The result will show here in a few minutes.",
       g_app: "App", g_infra: "Infrastructure", g_store: "Stores", g_mail: "Domains and email",
       ok: "Working", warn: "Attention", fail: "Problem", unknown: "Unknown", busy: "Testing", test_mode: "Test mode",

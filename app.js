@@ -1153,12 +1153,22 @@
 
   const SERVICES = window.HQ_SERVICES;  // web/services.js: the "Servisler" page
   const PROJECTS = window.HQ_PROJECTS;  // web/projects.js: projects and periodic work
-  const PAGES = window.HQ_PAGES;  // web/pages.js: pages moved from the admin panel (report, traffic, deploy)
+  const ADMIN = window.HQ_ADMIN, MOVED = window.HQ_PAGES;
+  // web/pages.js: report, traffic, deploy; web/admin.js: "Yönetim", which only the owner gets.
+  const from = (w) => w === ADMIN.id ? ADMIN : MOVED;
+  const PAGES = {
+    get ids() { return viewer() ? MOVED.ids : [...MOVED.ids, ADMIN.id]; },
+    worldOf: (id) => MOVED.worldOf(id) || (viewer() ? undefined : ADMIN.worldOf(id)),
+    title: (w) => from(w).title(w), badge: (w) => from(w).badge(w), tabs: (w) => from(w).tabs(w), section: (w) => from(w).section(w), shell: (w) => from(w).shell(w),
+    mount(c, w) { ADMIN.use(c); MOVED.mount(c, w); ADMIN.warm(); },
+    shown(w) { MOVED.shown(w); ADMIN.shown(!viewer() && ADMIN.worldOf(w) !== undefined); },
+    reset() { MOVED.reset(); ADMIN.reset(); },
+  };
   const GUIDE = window.HQ_GUIDE;  // web/guide.js: slides that explain every page, and their PDF
-  // People behind the report (people.js): the only call that leaves GitHub. The API checks the key with GitHub and
+  // People behind the report (people.js) and the admin pages (admin.js): the only calls that leave GitHub. The API checks the key with GitHub and
   // answers only the owner; the key goes in the body so that no address or log ever holds it.
-  const people = (path, body) => fetch("https://www.hijemba.com/api/hq/people" + path, {method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, key: token})});
-  const servicesContext = {gh, people, readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => { paintTabs(); if (tab === "guide") GUIDE.fresh(); }};
+  const api = (area) => (path, body) => fetch("https://www.hijemba.com/api/hq/" + area + path, {method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, key: token})});
+  const servicesContext = {gh, people: api("people"), admin: api("admin/"), readData, writeData, ensureData: () => ensureBranch(DATA_BRANCH), actor, viewer, lang: () => lang, toast, badge: () => { paintTabs(); if (tab === "guide") GUIDE.fresh(); }};
 
   PROJECTS.use({gh, repo: REPORT_REPO, esc, md, mdInline, link, excerpt, labelsOf, lang: () => lang, agents: AGENT_IDS, role: roleOf, fmtDate, readAt: () => updatedAt, orderText: (issue) => workSummary(issue).text, viewer, suggestForm, suggestionHtml});
   // The slides follow the panel itself: its pages with their names and numbers, the agents and the stop switch.
@@ -1174,6 +1184,7 @@
     header();
     $("main").innerHTML = (viewer() ? viewerBanner() : "") +
       Object.entries(pages(d)).map(([id, html]) => `<div class="tabpage" data-page="${id}">${html}</div>`).join("");
+    ADMIN.use(servicesContext); ADMIN.keep();
     restore();
     paintUsage(d);
     SERVICES.mount(servicesContext, tab === "services");
