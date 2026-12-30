@@ -24,17 +24,17 @@
       c_ok: "Güncel", c_new: "Yayınlanmamış yeni kod var", c_fail: "Son yayın hatalı bitti", c_busy: "Çalışıyor", c_queue: "Sırada", c_none: "Henüz çalışmadı", c_cancel: "Durduruldu", c_ask: "Veritabanı değişikliği onay bekliyor",
       s_ok: "Güncel", s_warn: "Dikkat", s_fail: "Sorun var", s_busy: "Çalışıyor", s_unknown: "Bilinmiyor",
       pin: "Deploy şifresi", go: "Başlat", pin_bad: "Şifre 6 ile 12 arası rakamdır.", note: "Şifre şifreli gider, kaydedilmez.", all_note: "Sıra: veritabanı, sunucu, site, sonra iPhone ve Android. Bir adım hata verirse sonrakiler başlamaz.", db_ok: "Bekleyen veritabanı değişikliğini de uygula", sending: "GitHub'a iletiliyor…", sent: "Başladı ✓ Bu sayfayı kapatabilirsin.", failed: "Başlatılamadı", nokey: "Şifreleme anahtarı okunamadı. Sayfayı yenile.", busy: "Süren bir yayın var; bitince yeniden başlatılabilir.", readonly: "Deploy'u yalnız yönetici başlatabilir.", nosetup: "GitHub'dan yayın henüz kurulmadı.",
-      when: "Son yayın", took: "Süre", code: "Kod", log: "GitHub kaydı", close: "Kapat", why: "Neden", min: "dk", history: "Son yayınlar", loading: "Okunuyor…", stopped: "Son yayın başlamadı", unread: "Yeni kod var mı, okunamadı"},
+      when: "Son yayın", took: "Süre", code: "Kod", log: "GitHub kaydı", close: "Kapat", why: "Neden", min: "dk", history: "Son yayınlar", loading: "Okunuyor…", stopped: "Son yayın başlamadı", unread: "Yeni kod var mı, okunamadı", late: "Dosyalar gönderildi ama yayın isteğinin süresi doldu. Düğmeye yeniden bas."},
     en: {database: "Supabase Migration / Functions", api: "Backend Elastic Beanstalk", site: "Frontend S3 + CloudFront", ios: "Codemagic iOS Build", android: "Android Deploy", all: "Deploy everything",
       ready: "Everything is live", waits: "steps with undeployed code", fails: "steps with a problem", partly: "steps not deployed from here yet", runs: "Deploy running", never: "No deploy yet", live: "steps live", nopc: "No computer needed",
       c_ok: "Up to date", c_new: "New code not deployed yet", c_fail: "Last deploy failed", c_busy: "Running", c_queue: "Waiting its turn", c_none: "Has not run yet", c_cancel: "Stopped", c_ask: "A database change needs approval",
       s_ok: "Up to date", s_warn: "Attention", s_fail: "Problem", s_busy: "Running", s_unknown: "Unknown",
       pin: "Deploy PIN", go: "Start", pin_bad: "The PIN is 6 to 12 digits.", note: "The PIN is sent encrypted and not stored.", all_note: "Order: database, server, site, then iPhone and Android. If a step fails, the next ones do not start.", db_ok: "Also apply waiting database changes", sending: "Sending to GitHub…", sent: "Started ✓ You can close this page.", failed: "Could not start", nokey: "The encryption key could not be read. Reload the page.", busy: "A deploy is running; start again when it ends.", readonly: "Only the owner can start a deploy.", nosetup: "Deploying from GitHub is not set up yet.",
-      when: "Last deploy", took: "Took", code: "Code", log: "GitHub log", close: "Close", why: "Why", min: "min", history: "Last deploys", loading: "Reading…", stopped: "The last deploy did not start", unread: "Could not check for new code"},
+      when: "Last deploy", took: "Took", code: "Code", log: "GitHub log", close: "Close", why: "Why", min: "min", history: "Last deploys", loading: "Reading…", stopped: "The last deploy did not start", unread: "Could not check for new code", late: "The files were sent, but the deploy request expired. Press the button again."},
   };
   const SVC = window.HQ_SERVICES, {esc, ago, lamp, logo, loc} = SVC.kit;
   let ctx = null, gen = 0, loading = false, sheetId = null, note = null, sending = false, missing = false, error = "";
-  const runs = {backend: null, frontend: null}, jobs = new Map(), notes = new Map(), fresh = new Map();
+  const runs = {backend: null, frontend: null}, tests = {backend: null, frontend: null}, jobs = new Map(), notes = new Map(), fresh = new Map();
   const L = () => (ctx && ctx.lang() === "en" ? "en" : "tr"), T = (k) => S[L()][k] || k;
   const active = (r) => r.status !== "completed";
   const target = (r) => (String(r.display_title || "").match(/^Deploy (\w+)/) || [])[1] || "";
@@ -70,7 +70,8 @@
     if (!ctx || loading) return; loading = true; const g = gen, c = ctx, ok = () => { if (g !== gen) throw new Error("signed out"); };
     try {
       await Promise.all(Object.entries(REPO).map(async ([side, repo]) => {
-        const [out, head] = await Promise.all([c.gh(`repos/${repo}/actions/workflows/${FLOW}/runs?per_page=50`), c.gh(`repos/${repo}/commits/main`)]); ok();
+        const [out, head, ci] = await Promise.all([c.gh(`repos/${repo}/actions/workflows/${FLOW}/runs?per_page=50`), c.gh(`repos/${repo}/commits/main`), c.gh(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1`).catch(() => null)]); ok();
+        tests[side] = ((ci && ci.workflow_runs) || [])[0] || null;
         runs[side] = out.workflow_runs || []; heads[side] = head.sha;
         const read = async (r) => {
           const try_ = r.run_attempt || 1; if (jobs.has(r.id) && jobs.get(r.id).final === try_) return; // a re-run keeps the id
@@ -93,6 +94,8 @@
     finally { loading = false; }
   }
 
+  const halted = () => [...new Set(Object.values(runs).map(l => (l || [])[0]).filter(r => r && !active(r) && (lockOf(r) || {}).conclusion === "failure").flatMap(r => (notes.get(lockOf(r).id) || []).map(x => x.text)))];
+
   // ---------- page ----------
   function view() {
     if (missing) return `<p class="notice">${esc(T("nosetup"))}</p>`;
@@ -102,8 +105,8 @@
     const say = running() ? T("runs") : n("fail") ? `${n("fail")} ${T("fails")}` : n("unknown") === all ? T("never") : n("warn") ? `${n("warn")} ${T("waits")}` : n("unknown") ? `${n("unknown")} ${T("partly")}` : T("ready");
     const log = Object.entries(runs).flatMap(([side, l]) => l.filter(r => active(r) || r.conclusion === "success" || r.created_at > CLEAN).slice(0, 10).map(r => ({...r, side}))).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10);
     // Newest run of each repository stopped before any step: wrong PIN, expired request or failing tests.
-    const halted = Object.values(runs).map(l => l[0]).filter(r => r && !active(r) && (lockOf(r) || {}).conclusion === "failure").flatMap(r => (notes.get(lockOf(r).id) || []).map(x => x.text));
-    return (error ? `<p class="notice">${esc(error)}</p>` : "") + [...new Set(halted)].map(x => `<p class="hqp-state fail">${esc(T("stopped"))}: ${esc(x)}</p>`).join("") + `<div class="svc-hero"><div class="svc-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>${arcs}</svg><div><strong>${n("ok")}<small>/${all}</small></strong><span>${esc(T("live"))}</span></div></div><div class="svc-hero-main"><h2 class="hqp-say1">${esc(say)}</h2><div class="svc-pills"><span class="svc-pill">${esc(T("nopc"))}</span></div>${ctx.viewer() ? "" : `<button type="button" class="svc-go" data-hqc-step="all"${running() ? " disabled" : ""}>▶ ${esc(T("all"))}</button>`}</div></div>
+    const stop = halted();
+    return (error ? `<p class="notice">${esc(error)}</p>` : "") + stop.map(x => `<p class="hqp-state fail">${esc(T("stopped"))}: ${esc(x)}</p>`).join("") + `<div class="svc-hero"><div class="svc-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>${arcs}</svg><div><strong>${n("ok")}<small>/${all}</small></strong><span>${esc(T("live"))}</span></div></div><div class="svc-hero-main"><h2 class="hqp-say1">${esc(say)}</h2><div class="svc-pills"><span class="svc-pill">${esc(T("nopc"))}</span></div>${ctx.viewer() ? "" : `<button type="button" class="svc-go" data-hqc-step="all"${running() ? " disabled" : ""}>▶ ${esc(T("all"))}</button>`}</div></div>
       <ol class="hqp-steps">${st.map((s, i) => `<li><button type="button" class="${s.s}" data-hqc-step="${s.id}"><span class="no">${i + 1}</span>${logo(s.logo, 28)}<span class="tx"><strong>${esc(T(s.id))}</strong><small>${esc(T(s.c))}</small></span><em>${s.r ? esc(ago((s.j && s.j.completed_at) || s.r.created_at)) : ""}</em>${lamp(s.s)}</button></li>`).join("")}</ol>` +
       (log.length ? `<article class="svc-card hqp-gap"><h3>${esc(T("history"))}</h3><ul class="hqp-log">${log.map(r => `<li>${lamp(active(r) ? "busy" : r.conclusion === "success" ? "ok" : r.conclusion === "cancelled" ? "unknown" : "fail")}<strong>${esc(target(r) === "all" ? `${T("all")} (${r.side})` : T(target(r)))}</strong><span>${esc(when(r.created_at))}</span></li>`).join("")}</ul></article>` : "");
   }
@@ -132,14 +135,23 @@
     const key = await crypto.subtle.importKey("jwk", jwk, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
     return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.encrypt({name: "RSA-OAEP"}, key, new TextEncoder().encode(JSON.stringify(body))))));
   }
+  // Encrypts a start request now and hands back the function that sends it: the computer's page sends the code first.
+  // GitHub accepts a request for 5 minutes, so an older one is not sent.
+  async function prepare(id, pin, db) {
+    const c = ctx, g = gen, jwk = SVC.publicKey(), at = Date.now(); if (!jwk) throw new Error(T("nokey"));
+    const request = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join(""), parts = plan(id);
+    // Encrypt everything first, so the PIN is not needed any more once the first request is out.
+    const sealed = await Promise.all(parts.map(([side, t]) => seal(jwk, {p: pin, i: request, t: `${side}:${t}`, at, ...(db && side === "backend" ? {db: true} : {}), ...(id === "all" && side === "frontend" ? {w: true} : {})})));
+    return async () => {
+      if (Date.now() - at > 270000) throw new Error(T("late"));
+      for (const [k, [side, t]] of parts.entries()) { if (g !== gen) return; await c.gh(`repos/${REPO[side]}/actions/workflows/${FLOW}/dispatches`, {method: "POST", body: {ref: "main", inputs: {target: t, request, unlock: sealed[k]}}}); }
+    };
+  }
   async function start(id, pin, db) {
-    if (sending) return; const g = gen, c = ctx, jwk = SVC.publicKey(); if (!jwk) { note = {ok: false, text: T("nokey")}; repaint(); return; }
+    if (sending) return; const g = gen, c = ctx; if (!SVC.publicKey()) { note = {ok: false, text: T("nokey")}; repaint(); return; }
     sending = true; note = {ok: true, text: T("sending")}; repaint();
     try {
-      const request = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join(""), parts = plan(id);
-      // Encrypt everything first, so the PIN is not needed any more once the first request is out.
-      const sealed = await Promise.all(parts.map(([side, t]) => seal(jwk, {p: pin, i: request, t: `${side}:${t}`, at: Date.now(), ...(db && side === "backend" ? {db: true} : {}), ...(id === "all" && side === "frontend" ? {w: true} : {})})));
-      for (const [k, [side, t]] of parts.entries()) { if (g !== gen) return; await c.gh(`repos/${REPO[side]}/actions/workflows/${FLOW}/dispatches`, {method: "POST", body: {ref: "main", inputs: {target: t, request, unlock: sealed[k]}}}); }
+      await (await prepare(id, pin, db))(); if (g !== gen) return;
       note = {ok: true, text: T("sent")}; c.toast(`${T(id)}: ${T("sent")}`);
       await new Promise(r => setTimeout(r, 4000)); await load(); // GitHub lists a new run a few seconds later
     } catch (e) { if (g === gen) note = {ok: false, text: `${T("failed")}: ${String(e.message || e).slice(0, 160)}`}; }
@@ -161,6 +173,14 @@
 
   window.HQ_DEPLOY = {
     view, running,
+    ready: () => !!(runs.backend && runs.frontend),
+    // The five live steps as rows for the computer's page; a tap opens the same sheet as on the GitHub page.
+    rows: () => STEPS.map(s => ({id: s.id, logo: s.logo, title: T(s.id), ...state(s)})).map(x => ({id: x.id, logo: x.logo, title: x.title, s: x.s, text: T(x.c), at: x.r ? (x.j && x.j.completed_at) || x.r.created_at : null})),
+    // Tests of the newest code on GitHub: ok, busy, fail or unknown for each repository.
+    tests: () => Object.entries(tests).map(([side, r]) => ({side, s: !r ? "unknown" : active(r) ? "busy" : r.conclusion === "success" ? "ok" : "fail", at: r && r.updated_at, url: r && r.html_url})),
+    // Why the newest deploy stopped before its first step (wrong PIN, failed tests); same texts as on the GitHub page.
+    halted: () => halted(),
+    prepare,
     failed: () => STEPS.some(s => state(s).s === "fail"),
     use(c, paint) { ctx = c; repaintPage = paint; },
     load: async () => { await load(); if (sheetId) sheet(); },
@@ -170,7 +190,7 @@
       const step = STEPS.find(s => s.id === id), r = step && lastGood(step); if (!r) return null;
       const done = jobOf(r, step).completed_at || r.created_at; return Date.parse(done) > (Date.parse(at) || 0) ? {s: state(step).s, at: done} : null;
     },
-    reset() { gen++; const d = document.getElementById("hq-cloud"); if (d) d.remove(); runs.backend = runs.frontend = null; for (const m of [jobs, notes, fresh]) m.clear(); ctx = null; sheetId = null; note = null; sending = false; missing = false; error = ""; },
+    reset() { gen++; const d = document.getElementById("hq-cloud"); if (d) d.remove(); runs.backend = runs.frontend = tests.backend = tests.frontend = null; for (const m of [jobs, notes, fresh]) m.clear(); ctx = null; sheetId = null; note = null; sending = false; missing = false; error = ""; },
     _test: {S, STEPS, state, plan, seal, ships, load, set: (c) => { ctx = c; }},
   };
 })();

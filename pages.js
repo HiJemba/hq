@@ -8,7 +8,7 @@
  */
 (() => {
   "use strict";
-  const REPO = "HiJemba/hijemba-hq", BRANCH = "hq-services", REQUEST = "services-request.json", WAIT_MS = {refresh: 240000, deploy: 90000, backup: 420000};
+  const REPO = "HiJemba/hijemba-hq", BRANCH = "hq-services", REQUEST = "services-request.json", WAIT_MS = {refresh: 240000, deploy: 90000, send: 240000, backup: 420000};
   const PAGES = {
     report: ["report", "rep-home", "rep-pro", "rep-subs", "rep-revenue", "rep-cats", "rep-flow"],
     traffic: ["traffic", "trf-pages", "trf-places", "trf-tech", "trf-health"],
@@ -31,6 +31,9 @@
       inapp: "Uygulama içinden", mobile: "Telefon", desktop: "Bilgisayar", tablet: "Tablet", web: "Tarayıcı", ios: "iPhone uygulaması", android: "Android uygulaması", unknown: "Bilinmiyor", others: "Diğer",
       d_ok: "Her şey yayında", d_warn: "adımda bekleyen var", d_fail: "adımda sorun var", d_busy: "Deploy sürüyor", pc_off: "Bilgisayar kapalı", in_order: "adım yayında", server: "Sunucu sağlıklı", server_bad: "Sunucu sağlığı", start: "Başlat", start_step: "Bu adımı başlat", pin: "Deploy şifresi", pin_note: "Şifre şifreli gider, kaydedilmez. Bilgisayarın açık olması gerekir.", pin_none: "Telefondan başlatma kapalı. Açmak için bilgisayardaki HiJemba Kasa penceresinde \"Yayın PIN'i\" bölümünden bir şifre belirle.", pin_locked: "5 yanlış denemeden sonra kilitlendi. Bilgisayardaki HiJemba Kasa penceresinden yeni şifre belirle.", pin_bad: "Şifre 6 ile 12 arası rakamdır.", close: "Kapat", open: "Hesabı aç", started: "Başlatıldı ✓", sending: "Bilgisayara iletiliyor…", mig_note: "Bekleyen veritabanı değişikliği varsa bilgisayar ekranında 5 dakika onay bekler; onay gelmezse uygulanmadan atlanır.", d_when: "Son yayın", ran: "Son çalıştırma", version: "Sürüm", readonly: "Deploy'u yalnız yönetici başlatabilir.", by_day: "Gün gün adım sayısı", good: "Başarılı", bad: "Hatalı", last_runs: "Son çalışanlar",
       e_wrong: "Şifre yanlış.", e_locked: "Kilitlendi: 5 yanlış deneme.", e_none: "Bilgisayarda deploy şifresi yok.", e_stale: "İstek süresi geçti, yeniden dene. Telefonun saati doğru mu?", e_unreadable: "İstek okunamadı, yeniden dene.", e_running: "Bu adım zaten çalışıyor.", e_start_failed: "Başlatılamadı.", e_unknown: "Bilinmeyen istek.",
+      ship: "Gönder, test et, yayınla", ship_send: "GitHub'a gönder", ship_test: "Otomatik testler", ship_db: "Bekleyen veritabanı değişikliğini de uygula", ship_note: "Değişen dosyalar GitHub'a gider ve test edilir. Testler geçerse yayın kendiliğinden başlar: veritabanı, sunucu, site, iPhone, Android. Test geçmezse hiçbir şey yayınlanmaz.", ship_keep: "\"Başladı\" yazana kadar sayfayı açık tut.", ship_sending: "Dosyalar bilgisayardan GitHub'a gönderiliyor…", ship_starting: "Gönderildi ✓ Yayın isteği iletiliyor…", ship_started: "Başladı ✓ Testler geçince yayın kendiliğinden sürer. Bu sayfayı kapatabilirsin.", ship_failed: "Dosyalar gönderildi, yayın başlatılamadı", ship_busy: "Süren bir yayın var; bitince yeniden başlatılabilir.", ship_none: "Gönderilecek değişiklik yok", ship_files: "dosya gönderilmeyi bekliyor", ship_commits: "kayıt gönderilmeyi bekliyor", ship_last: "Son gönderme", ship_sent: "dosya gönderildi", ship_same: "Değişiklik yoktu", ship_ready: "Gönderilmedi", ship_stopped: "Yayın başlamadı", ship_testing: "Testler sürüyor, geçerse yayın başlar",
+      t_ok: "Testler geçti", t_busy: "Testler sürüyor", t_fail: "Testler geçmedi; bu kod yayınlanmaz", t_unknown: "Test sonucu okunamadı", d_wait: "adımda yayınlanmamış değişiklik var", one: "Adımları bilgisayardan tek tek çalıştır", one_say: "Eski yol. Tek düğme çalışmazsa ya da yalnız bir adım gerekiyorsa kullanılır. Bu adımlar test sonucunu beklemez.",
+      e_sent: "Gönderildi", e_send_conflict: "Aynı dosya hem bilgisayarda hem GitHub'da değişmiş. Hiçbir şey gönderilmedi.", e_send_net: "Bilgisayar GitHub'a ulaşamadı. Hiçbir şey gönderilmedi.", e_send_push: "GitHub gönderilen dosyaları kabul etmedi. Yeniden dene.", e_send_branch: "Klasör ana dalda değil. Hiçbir şey gönderilmedi.", e_send_half: "Klasörde yarım kalmış bir birleştirme var. Hiçbir şey gönderilmedi.", e_send_secret: "Yeni dosyalar arasında anahtar ya da parola dosyası var. Hiçbir şey gönderilmedi.", e_send_commit: "Değişiklikler kaydedilemedi. Hiçbir şey gönderilmedi.",
       c_current: "Güncel", c_cloud: "GitHub'dan yayınlandı", c_run_failed: "Son çalıştırma hatalı bitti", c_skipped: "Atlandı", c_unread: "Durum okunamadı", c_not_pushed: "GitHub'a gönderilmemiş", c_new_code: "Yayınlanmamış yeni kod var", c_after_site: "S3 adımını bekliyor", c_rolling: "Sunucu yeni sürüme geçiyor", c_ver_live: "Yayında", c_ver_wait: "Yazıldı, S3 adımını bekliyor", ver_name: "Yeni sürüm adı", ver_write: "Yaz", ver_bad: "Yalnız harf, rakam, nokta, tire ve alt çizgi; en çok 64 karakter.", ver_done: "Yazıldı ✓", ver_note: "Sonra sırayla GitHub Frontend ve S3 adımları.", c_dirty: "gönderilmemiş dosya", c_mig_local: "bekleyen veritabanı değişikliği", c_mig_remote: "bilgisayarda olmayan değişiklik", c_fn_changed: "Yüklenmemiş fonksiyon var", c_old_version: "Sunucuda eski sürüm", c_health: "Sunucu sağlığı iyi değil", c_build_failed: "Derleme hatalı bitti", c_building: "Derleniyor", c_play_old: "Mağazada eski sürüm", c_play_wait: "Mağazada onay bekliyor", c_cleaning: "Temizleniyor", c_no_run: "Kayıt yok", c_not_seen: "Henüz yansımadı", c_running: "Çalışıyor",
       s_ok: "Güncel", s_warn: "Dikkat", s_fail: "Sorun var", s_busy: "Çalışıyor", s_unknown: "Bilinmiyor",
       frontendVersion: "Frontend version", gitBackend: "GitHub Backend", gitFrontend: "GitHub Frontend", supabase: "Supabase Migration / Functions", awsEb: "Backend Elastic Beanstalk", frontendS3: "Frontend ZIP → S3", cfInvalidate: "CloudFront Invalidation", codemagic: "Codemagic iOS Build", androidDeploy: "Android Deploy", tuncderman: "tuncderman.com",
@@ -51,6 +54,9 @@
       inapp: "Inside an app", mobile: "Phone", desktop: "Computer", tablet: "Tablet", web: "Browser", ios: "iPhone app", android: "Android app", unknown: "Unknown", others: "Other",
       d_ok: "Everything is live", d_warn: "steps waiting", d_fail: "steps with a problem", d_busy: "Deploy running", pc_off: "Computer off", in_order: "steps live", server: "Server healthy", server_bad: "Server health", start: "Start", start_step: "Start this step", pin: "Deploy PIN", pin_note: "The PIN is sent encrypted and not stored. The computer must be on.", pin_none: "Starting from the phone is off. To allow it, set a PIN under \"Yayın PIN'i\" in the HiJemba Kasa window on the computer.", pin_locked: "Locked after 5 wrong tries. Set a new PIN in the HiJemba Kasa window on the computer.", pin_bad: "The PIN is 6 to 12 digits.", close: "Close", open: "Open account", started: "Started ✓", sending: "Sending to the computer…", mig_note: "If a database change is waiting, the computer waits 5 minutes for approval on its screen; without it the change is skipped.", d_when: "Last live", ran: "Last run", version: "Version", readonly: "Only the owner can start a deploy.", by_day: "Steps per day", good: "Succeeded", bad: "Failed", last_runs: "Last runs",
       e_wrong: "Wrong PIN.", e_locked: "Locked: 5 wrong tries.", e_none: "There is no deploy PIN on the computer.", e_stale: "The request expired, try again. Is this device's clock right?", e_unreadable: "The request could not be read, try again.", e_running: "This step is already running.", e_start_failed: "Could not start.", e_unknown: "Unknown request.",
+      ship: "Send, test, deploy", ship_send: "Computer to GitHub", ship_test: "Automatic tests", ship_db: "Also apply waiting database changes", ship_note: "Changed files go to GitHub and are tested. If the tests pass, the deploy starts by itself: database, server, site, iPhone, Android. If a test fails, nothing is deployed.", ship_keep: "Keep the page open until it says \"Started\".", ship_sending: "Sending the files from the computer to GitHub…", ship_starting: "Sent ✓ Asking GitHub to deploy…", ship_started: "Started ✓ The deploy goes on by itself once the tests pass. You can close this page.", ship_failed: "The files were sent, but the deploy could not start", ship_busy: "A deploy is running; start again when it ends.", ship_none: "Nothing to send", ship_files: "files waiting to be sent", ship_commits: "commits waiting to be sent", ship_last: "Last sent", ship_sent: "files sent", ship_same: "No changes", ship_ready: "Not sent", ship_stopped: "The deploy did not start", ship_testing: "Tests running; the deploy starts if they pass",
+      t_ok: "Tests passed", t_busy: "Tests running", t_fail: "Tests failed; this code is not deployed", t_unknown: "Could not read the test result", d_wait: "steps with changes not live yet", one: "Run single steps on the computer", one_say: "The older way. Use it if the single button does not work or only one step is needed. These steps do not wait for the tests.",
+      e_sent: "Sent", e_send_conflict: "The same file changed on the computer and on GitHub. Nothing was sent.", e_send_net: "The computer could not reach GitHub. Nothing was sent.", e_send_push: "GitHub did not accept the files. Try again.", e_send_branch: "The folder is not on the main branch. Nothing was sent.", e_send_half: "The folder has an unfinished merge. Nothing was sent.", e_send_secret: "The new files include a key or password file. Nothing was sent.", e_send_commit: "The changes could not be saved. Nothing was sent.",
       c_current: "Up to date", c_cloud: "Deployed from GitHub", c_run_failed: "Last run failed", c_skipped: "Skipped", c_unread: "Could not be read", c_not_pushed: "Not pushed to GitHub", c_new_code: "New code not deployed yet", c_after_site: "Waiting for the S3 step", c_rolling: "Server is switching to the new version", c_ver_live: "Live", c_ver_wait: "Written, waiting for the S3 step", ver_name: "New version name", ver_write: "Write", ver_bad: "Only letters, digits, dot, dash and underscore; at most 64 characters.", ver_done: "Written ✓", ver_note: "Then run GitHub Frontend and S3, in that order.", c_dirty: "files not pushed", c_mig_local: "database changes waiting", c_mig_remote: "changes missing on the computer", c_fn_changed: "Functions not uploaded", c_old_version: "Old version on the server", c_health: "Server health is not good", c_build_failed: "Build failed", c_building: "Building", c_play_old: "Old version in the store", c_play_wait: "Waiting in the store", c_cleaning: "Clearing", c_no_run: "No record", c_not_seen: "Not visible yet", c_running: "Running",
       s_ok: "Up to date", s_warn: "Attention", s_fail: "Problem", s_busy: "Running", s_unknown: "Unknown",
       frontendVersion: "Frontend version", gitBackend: "GitHub Backend", gitFrontend: "GitHub Frontend", supabase: "Supabase Migration / Functions", awsEb: "Backend Elastic Beanstalk", frontendS3: "Frontend ZIP → S3", cfInvalidate: "CloudFront Invalidation", codemagic: "Codemagic iOS Build", androidDeploy: "Android Deploy", tuncderman: "tuncderman.com",
@@ -258,13 +264,43 @@
   // Supabase has two dates, database change and functions: the newer one is its last deploy.
   const liveAt = (s) => { const c = byCloud(s); return c ? c.at : [s.db, s.fn].filter(Boolean).sort().pop() || s.at; };
   const stepText = (s) => flying(s.id) ? T("sending") : byCloud(s) ? T({ok: "c_cloud", warn: "c_new_code"}[stepState(s)] || "s_" + stepState(s)) : s.state === "busy" && pcOff() ? T("s_unknown") : `${s.n != null ? s.n + " " : ""}${T("c_" + s.code)}`;
+  const stepList = (d) => `<ol class="hqp-steps">${d.steps.map((s, i) => { const st = stepState(s); return `<li><button type="button" class="${st}" data-hqp-step="${s.id}"><span class="no">${d.steps[0].id === "frontendVersion" ? i : i + 1}</span>${logo(STEP_SERVICE[s.id], 28)}<span class="tx"><strong>${esc(T(s.id))}</strong><small>${esc(stepText(s))}</small>${s.id === "frontendVersion" && s.tag ? `<code>${esc(s.tag)}</code>` : ""}</span><em>${liveAt(s) ? esc(ago(liveAt(s))) : ""}</em>${lamp(st)}</button></li>`; }).join("")}</ol>`;
+  // The single button: `go` is GitHub's encrypted start request, sent as soon as the computer says its files are there.
+  let go = null, starting = false, single = false;
+  const shipping = () => starting || flying("send");
+  function sendRow(d) {
+    const w = d.waits && Object.values(d.waits), row = {id: "ship", logo: "github", title: T("ship_send"), at: d.send && d.send.at};
+    if (shipping()) return {...row, s: "busy", text: T(starting ? "ship_starting" : "ship_sending")};
+    if (!w || w.some(x => !x)) return {...row, s: "unknown", text: T("c_unread")};
+    const files = sum(w.map(x => x.files)), commits = sum(w.map(x => x.commits)), bad = d.send && !d.send.ok && Object.values(d.send.repos).find(x => !x.ok);
+    if (!files && !commits) return {...row, s: "ok", text: T("ship_none")};
+    return bad ? {...row, s: "fail", text: T("e_send_" + bad.code)} : {...row, s: "warn", text: files ? `${files} ${T("ship_files")}` : `${commits} ${T("ship_commits")}`};
+  }
+  function testRow() {
+    const t = CLOUD.tests(), s = ["fail", "busy", "unknown"].find(k => t.some(x => x.s === k)) || "ok";
+    return {id: "tests", logo: "github", title: T("ship_test"), s, text: T("t_" + s), at: s === "busy" ? null : t.map(x => x.at).filter(Boolean).sort().pop()};
+  }
+  const shipRows = (d) => [sendRow(d), testRow(), ...CLOUD.rows().map(x => ({...x, cloud: true}))];
+  async function ship(pin, db) {
+    if (pending || shipping() || CLOUD.running()) return; const g = gen;
+    try { go = await CLOUD.prepare("all", pin, db); } catch (e) { sheetNote = {ok: false, text: String(e.message || e).slice(0, 160)}; sheet(); return; }
+    if (g === gen) await send("deploy", {task: "send", pin});
+  }
+  async function shipped() {
+    const g = gen, c = ctx, f = go; go = null; if (!f) return; starting = true; sheetNote = {ok: true, text: T("ship_starting")}; repaint();
+    try { await f(); if (g !== gen) return; sheetNote = {ok: true, text: T("ship_started")}; c.toast(T("ship_started")); await new Promise(r => setTimeout(r, 4000)); if (g === gen) await CLOUD.load(); }
+    catch (e) { if (g === gen) sheetNote = {ok: false, text: `${T("ship_failed")}: ${String(e.message || e).slice(0, 160)}`}; }
+    finally { if (g === gen) { starting = false; repaint(); schedule(); } }
+  }
   const DEPLOY = {
+    // One button for everything (Cem, 2026-12-30): the computer sends its changes, GitHub tests them and deploys only if they pass.
     "dep-pc"(d) {
-      const n = (k) => d.steps.filter(s => stepState(s) === k).length, bad = n("fail"), warn = n("warn") + n("unknown"), busy = n("busy"), good = n("ok"), all = d.steps.length, C = 2 * Math.PI * 52; let at = 0;
+      const rows = shipRows(d), n = (k) => rows.filter(x => x.s === k).length, bad = n("fail"), warn = n("warn") + n("unknown"), busy = n("busy"), good = n("ok"), all = rows.length, C = 2 * Math.PI * 52; let at = 0;
       const arcs = [["ok", good], ["run", busy], ["warn", warn], ["fail", bad]].map(([k, v]) => { if (!v) return ""; const len = C * v / all, a = `<circle class="arc ${k}" cx="60" cy="60" r="52" stroke-dasharray="${Math.max(0, len - (v === all ? 0 : 3)).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}"/>`; at += len; return a; }).join("");
-      const say = pcOff() ? T("pc_off") : busy ? T("d_busy") : bad ? `${bad} ${T("d_fail")}` : warn ? `${warn} ${T("d_warn")}` : T("d_ok"), health = /green|ok/i.test(d.health || "");
-      return `<div class="svc-hero"><div class="svc-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>${arcs}</svg><div><strong>${good}<small>/${all}</small></strong><span>${esc(T("in_order"))}</span></div></div><div class="svc-hero-main"><h2 class="hqp-say1">${esc(say)}</h2><div class="svc-pills"><span class="svc-pill">${lamp(health ? "ok" : "warn")}${esc(health ? T("server") : `${T("server_bad")}: ${d.health || "?"}`)}</span>${d.version ? `<span class="svc-pill flat">${esc(d.version.replace(/^(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)\d\d$/, "$3.$2.$1 $4:$5"))}</span>` : ""}</div>${refresh("deploy")}</div></div>
-        <ol class="hqp-steps">${d.steps.map((s, i) => { const st = stepState(s); return `<li><button type="button" class="${st}" data-hqp-step="${s.id}"><span class="no">${d.steps[0].id === "frontendVersion" ? i : i + 1}</span>${logo(STEP_SERVICE[s.id], 28)}<span class="tx"><strong>${esc(T(s.id))}</strong><small>${esc(stepText(s))}</small>${s.id === "frontendVersion" && s.tag ? `<code>${esc(s.tag)}</code>` : ""}</span><em>${liveAt(s) ? esc(ago(liveAt(s))) : ""}</em>${lamp(st)}</button></li>`; }).join("")}</ol>`;
+      const say = shipping() ? T("ship_sending") : pcOff() ? T("pc_off") : CLOUD.running() ? T(rows[1].s === "busy" ? "ship_testing" : "d_busy") : bad ? `${bad} ${T("d_fail")}` : warn ? `${warn} ${T("d_wait")}` : busy ? T("t_busy") : T("d_ok"), health = /green|ok/i.test(d.health || "");
+      return CLOUD.halted().map(x => `<p class="hqp-state fail">${esc(T("ship_stopped"))}: ${esc(x)}</p>`).join("") + `<div class="svc-hero"><div class="svc-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>${arcs}</svg><div><strong>${good}<small>/${all}</small></strong><span>${esc(T("in_order"))}</span></div></div><div class="svc-hero-main"><h2 class="hqp-say1">${esc(say)}</h2><div class="svc-pills"><span class="svc-pill">${lamp(health ? "ok" : "warn")}${esc(health ? T("server") : `${T("server_bad")}: ${d.health || "?"}`)}</span>${d.version ? `<span class="svc-pill flat">${esc(d.version.replace(/^(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)\d\d$/, "$3.$2.$1 $4:$5"))}</span>` : ""}</div>${ctx.viewer() ? "" : `<button type="button" class="svc-go" data-hqp-step="ship"${pending || shipping() || CLOUD.running() || !SVC.online() ? " disabled" : ""}>▶ ${esc(T("ship"))}</button>`}${refresh("deploy")}</div></div>
+        <ol class="hqp-steps">${rows.map((x, i) => `<li><button type="button" class="${x.s}" ${x.cloud ? "data-hqc-step" : "data-hqp-step"}="${x.id}"><span class="no">${i + 1}</span>${logo(x.logo, 28)}<span class="tx"><strong>${esc(x.title)}</strong><small>${esc(x.text)}</small></span><em>${x.at ? esc(ago(x.at)) : ""}</em>${lamp(x.s)}</button></li>`).join("")}</ol>
+        <details class="svc-table" data-hqp-one${single ? " open" : ""}><summary>${esc(T("one"))}</summary><p class="hqp-say">${esc(T("one_say"))}</p>${stepList(d)}</details>`;
     },
     "dep-cloud": () => CLOUD.view(), // read straight from GitHub (deploy.js), not from the computer
     "dep-test": () => TRY.view(), // testarea.js, also straight from GitHub
@@ -294,7 +330,19 @@
   }
   // Same form as the old admin panel's suggestion; every site deploy needs a name of its own.
   const freshVersion = () => { const n = new Date(), p = (x) => String(x).padStart(2, "0"); return `hijemba-api-${n.getFullYear()}${p(n.getMonth() + 1)}${p(n.getDate())}_${p(n.getHours())}${p(n.getMinutes())}${p(n.getSeconds())}`; };
+  function shipSheet(d) {
+    const tests = sheetId === "tests", row = tests ? testRow() : sendRow(data.deploy), pinBox = d.querySelector("[data-hqp-pin]"), keep = pinBox ? pinBox.value : "", had = pinBox && document.activeElement === pinBox, tick = d.querySelector("[data-hqp-db]"), db = tick && tick.checked, lock = data.deploy.lock, last = data.deploy.send;
+    const name = (k) => k === "backend" ? "Backend" : "Frontend", time = (x) => new Date(x).toLocaleString(loc(), {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
+    const facts = tests ? CLOUD.tests().map(x => [name(x.side), T("t_" + x.s)]) : last ? [[T("ship_last"), time(last.at)], ...Object.entries(last.repos).map(([k, x]) => [name(k), !x.ok ? T("e_send_" + x.code) + (x.files ? " " + x.files.join(", ") : "") : x.code === "sent" ? `${x.n} ${T("ship_sent")}` : T("ship_" + x.code)])] : [];
+    const form = tests ? "" : ctx.viewer() ? `<p class="hqp-lock">${esc(T("readonly"))}</p>` : lock !== "ready" ? `<p class="hqp-lock">🔒 ${esc(T(lock === "locked" ? "pin_locked" : "pin_none"))}</p>` : CLOUD.running() && !shipping() ? `<p class="hqp-lock">${esc(T("ship_busy"))}</p>` :
+      `<form class="svc-sms" data-hqp-start="send"><b>${esc(T("ship"))}</b><div><input type="password" inputmode="numeric" autocomplete="off" maxlength="12" data-hqp-pin placeholder="${esc(T("pin"))}" aria-label="${esc(T("pin"))}"><button type="submit"${pending || shipping() || !SVC.online() ? " disabled" : ""}>▶ ${esc(T("start"))}</button></div><label class="hqc-db"><input type="checkbox" data-hqp-db${db ? " checked" : ""}>${esc(T("ship_db"))}</label><small>${esc(SVC.online() ? `${T("ship_note")} ${T("ship_keep")}` : T("offline"))}</small></form>`;
+    d.innerHTML = `<div class="svc-sh">${logo("github", 34)}<div><h2>${esc(row.title)}</h2></div><span class="svc-pill ${row.s}">${lamp(row.s)}${esc(T("s_" + row.s))}</span><button type="button" class="svc-x" data-hqp-close aria-label="${esc(T("close"))}">✕</button></div>
+      <p class="hqp-state ${row.s}">${esc(row.text)}</p>${facts.length ? `<dl class="hqp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}${form}${sheetNote ? `<p class="hqp-note ${sheetNote.ok ? "ok" : "bad"}" role="status">${esc(sheetNote.text)}</p>` : ""}${tests ? `<div class="svc-acts">${CLOUD.tests().filter(x => x.url).map(x => `<a class="svc-act account" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${name(x.side)} ↗</a>`).join("")}</div>` : ""}`;
+    const now = d.querySelector("[data-hqp-pin]"); if (now && keep) now.value = keep; if (now && had) now.focus();
+    if (!d.open) d.showModal();
+  }
   function sheet() {
+    if (["ship", "tests"].includes(sheetId) && data.deploy) return shipSheet(dialog());
     const s = sheetId && data.deploy && data.deploy.steps.find(x => x.id === sheetId), d = dialog(); if (!s) { if (d.open) d.close(); return; }
     const st = stepState(s), typed = d.querySelector("[data-hqp-pin]"), keep = typed ? typed.value : "", had = typed && document.activeElement === typed, lock = data.deploy.lock, href = SVC.link(STEP_SERVICE[s.id]);
     const time = (x) => new Date(x).toLocaleString(loc(), {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
@@ -344,7 +392,8 @@
       if (pending && pending.page === w && pending.cloud && next.by === "cloud" && Date.parse(next.at) > pending.at) { pending = null; ctx.toast(T("refreshed")); repaint(); }
       else if (pending && pending.page === w && l && l.id === pending.id) {
         const p = pending; pending = null;
-        if (p.kind === "deploy") { const done = T(p.task === "frontendVersion" ? "ver_done" : "started"); sheetNote = l.ok ? {ok: true, text: done} : {ok: false, text: T("e_" + l.code)}; if (l.ok) ctx.toast(`${T(p.task)}: ${done}`); }
+        if (p.task === "send") { if (l.ok) shipped(); else { go = null; sheetNote = {ok: false, text: T("e_" + l.code)}; } }
+        else if (p.kind === "deploy") { const done = T(p.task === "frontendVersion" ? "ver_done" : "started"); sheetNote = l.ok ? {ok: true, text: done} : {ok: false, text: T("e_" + l.code)}; if (l.ok) ctx.toast(`${T(p.task)}: ${done}`); }
         else if (p.kind === "backup") { if (l.ok) ctx.toast(T("bk_done")); else notice = T("e_" + l.code); }
         else if (l.ok) ctx.toast(T("refreshed")); else notice = T("notfresh");
         repaint();
@@ -354,7 +403,7 @@
       if (!data[w]) { errors[w] = e.status === 404 ? T("nodata") : String(e.message || e); paint(); }
     } finally { pulling = false; }
     freshen(w);
-    if (pending && Date.now() - pending.at > (pending.cloud ? CLOUD_WAIT : WAIT_MS[pending.kind])) { const p = pending; pending = null; if (p.kind === "deploy" && sheetId) sheetNote = {ok: false, text: T("nopick")}; else notice = T(p.cloud ? "notfresh" : "nopick"); repaint(); }
+    if (pending && Date.now() - pending.at > (pending.cloud ? CLOUD_WAIT : WAIT_MS[pending.task === "send" ? "send" : pending.kind])) { const p = pending; pending = null; go = null; if (p.kind === "deploy" && sheetId) sheetNote = {ok: false, text: T("nopick")}; else notice = T(p.cloud ? "notfresh" : "nopick"); repaint(); }
   }
   const working = () => !!(data.deploy && !pcOff() && data.deploy.steps.some(s => s.state === "busy"));
   const onCloud = () => open === "deploy" && section("deploy") === "dep-cloud";
@@ -365,7 +414,7 @@
   const tryout = async () => { await TRY.load(); if (onTest() && !picking()) paint(); if (ctx) ctx.badge(); };
   function schedule() {
     clearTimeout(timer); if (!ctx) return;
-    timer = setTimeout(async () => { if (document.visibilityState === "visible") { if (pending) await pull(pending.page); else if (open) { await pull(open); if (usesCloud()) await cloud(); if (onTest()) await tryout(); SVC.poke(); } } schedule(); }, pending ? 3000 : (onCloud() && CLOUD.running()) || (onTest() && TRY.running()) ? 10000 : open === "deploy" && working() ? 10000 : 60000);
+    timer = setTimeout(async () => { if (document.visibilityState === "visible") { if (pending) await pull(pending.page); else if (open) { await pull(open); if (usesCloud()) await cloud(); if (onTest()) await tryout(); SVC.poke(); } } schedule(); }, pending ? 3000 : (usesCloud() && (CLOUD.running() || CLOUD.tests().some(x => x.s === "busy"))) || (onTest() && TRY.running()) ? 10000 : open === "deploy" && working() ? 10000 : 60000);
   }
   async function send(kind, extra) {
     if (pending) return;
@@ -386,7 +435,7 @@
         try { await c.writeData(REQUEST, {id, at: new Date().toISOString(), by, kind, ...(kind === "deploy" ? {task: extra.task, to} : {page})}, cur.sha, `HQ web panel: ${kind} ${extra.task || page}`); break; }
         catch (e) { alive(); if (k >= 3 || ![409, 422].includes(e.status)) throw e; }
       }
-    } catch (e) { if (g !== gen) return; pending = null; const text = `${T("failed")}: ${String(e.message || e).slice(0, 160)}`; if (kind === "deploy" && sheetId) sheetNote = {ok: false, text}; else notice = text; repaint(); }
+    } catch (e) { if (g !== gen) return; pending = null; go = null; const text = `${T("failed")}: ${String(e.message || e).slice(0, 160)}`; if (kind === "deploy" && sheetId) sheetNote = {ok: false, text}; else notice = text; repaint(); }
   }
 
   // ---------- events ----------
@@ -406,6 +455,7 @@
     else if ((el = hit("data-hqp-step"))) { sheetId = el.dataset.hqpStep; sheetNote = null; sheet(); }
     else tip(e);
   });
+  document.addEventListener("toggle", e => { if (e.target.matches && e.target.matches("[data-hqp-one]")) single = e.target.open; }, true); // a repaint keeps the list open
   document.addEventListener("input", e => { if (e.target.matches("[data-hqp-ver]")) e.target.dataset.typed = "1"; });
   document.addEventListener("submit", e => {
     if (!e.target.matches("[data-hqp-start]")) return;
@@ -413,7 +463,8 @@
     if (!/^\d{6,12}$/.test(pin)) { sheetNote = {ok: false, text: T("pin_bad")}; sheet(); return; }
     const ver = e.target.querySelector("[data-hqp-ver]"), version = ver ? ver.value.trim() : "";
     if (ver && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(version)) { sheetNote = {ok: false, text: T("ver_bad")}; sheet(); return; }
-    box.value = ""; send("deploy", {task: e.target.dataset.hqpStart, pin, version});
+    const tick = e.target.querySelector("[data-hqp-db]"), db = !!(tick && tick.checked); box.value = "";
+    if (e.target.dataset.hqpStart === "send") ship(pin, db); else send("deploy", {task: e.target.dataset.hqpStart, pin, version});
   });
   function tip(e) {
     const root = open && roots[open], box = root && root.querySelector(".svc-tip"); if (!box) return;
@@ -436,7 +487,7 @@
   const tabCount = {
     "rep-home": d => d.home && d.home.total, "rep-pro": d => d.pro && d.pro.total, "rep-subs": d => d.subs && paidSubs(d), "rep-revenue": d => C$(Math.round(revYear(d))), "rep-cats": d => d.cats && d.cats.filter(c => c.pros).length, "rep-flow": d => d.flow && d.flow.jobs, report: () => "▦",
     traffic: d => trf(d, r => num(r.uniqueVisitors, 0)), "trf-pages": d => trf(d, r => r.pages.length), "trf-places": d => { const v = (d.sites[site] || {}).visits; return v ? new Set(inRange(v, d).map(x => x.c)).size : trf(d, r => r.countries.length); }, "trf-tech": d => trf(d, r => `%${pct((r.devices.find(x => x[0] === "mobile") || [0, 0])[1], sum(r.devices.map(x => x[1])))}`), "trf-health": d => trf(d, r => r.lcpP75ms == null ? "–" : `${num(r.lcpP75ms / 1000, 1)}${T("sec")}`),
-    "dep-pc": d => `${d.steps.filter(s => stepState(s) === "ok").length}/${d.steps.length}`, "dep-cloud": () => CLOUD.count(), "dep-test": () => TRY.count(), "dep-history": d => d.log.length,
+    "dep-pc": d => { const r = shipRows(d); return CLOUD.ready() ? `${r.filter(x => x.s === "ok").length}/${r.length}` : "…"; }, "dep-cloud": () => CLOUD.count(), "dep-test": () => TRY.count(), "dep-history": d => d.log.length,
   };
   const trf = (d, fn) => { const s = d.sites[site]; return s && s.ranges ? fn(s.ranges[range]) : "–"; };
 
@@ -447,11 +498,11 @@
     tabs: (w) => PAGES[w].map(id => { const c = data[w] || ["dep-cloud", "dep-test"].includes(id) ? tabCount[id](data[w]) : "…"; return {id, label: T("tab-" + id), count: c == null ? "–" : c}; }),
     section,
     shell: (w) => `<div class="svc" id="${w}" data-hqp-root="${w}"></div>`,
-    mount(c, w) { ctx = c; PEOPLE.use(c, () => { if (open === "report" && sub()) paint(); }); CLOUD.use(c, () => { if (onCloud()) paint(); }); TRY.use(c, () => { if (onTest()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
+    mount(c, w) { ctx = c; PEOPLE.use(c, () => { if (open === "report" && sub()) paint(); }); CLOUD.use(c, () => { if (usesCloud()) paint(); }); TRY.use(c, () => { if (onTest()) paint(); }); for (const k of Object.keys(PAGES)) roots[k] = document.querySelector(`[data-hqp-root="${k}"]`); const first = open === null; open = worldOf(w) ? w : null; paint(); if (first) this.warm(); if (open && !data[open]) pull(open).then(schedule); else if (!timer) schedule(); },
     // The numbers on the top buttons need one read of each summary after sign-in.
     async warm() { for (const k of Object.keys(PAGES)) if (!data[k]) await pull(k); if (ctx) await cloud(); if (ctx) await tryout(); schedule(); },
     shown(w) { const was = open; open = worldOf(w) ? w : null; if (open && (open !== was || key !== section(open) + "/" + sub())) { notice = ""; city = null; shown = 5; paint(); } if (open && open !== was) pull(open).then(schedule); if (usesCloud()) cloud().then(schedule); if (onTest()) tryout().then(schedule); },
-    reset() { gen++; CLOUD.reset(); TRY.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas, asked]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; },
-    _test: {S, PAGES, VIEW, backup, newest, pull, send, data, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},
+    reset() { gen++; CLOUD.reset(); TRY.reset(); PEOPLE.reset(); clearTimeout(timer); timer = null; const d = document.getElementById("hq-sheet"); if (d) d.remove(); for (const o of [data, errors, roots, charts, cloudHas, asked]) for (const k of Object.keys(o)) delete o[k]; ctx = null; open = null; pending = null; notice = ""; sheetId = null; sheetNote = null; go = null; starting = false; single = false; },
+    _test: {S, PAGES, VIEW, backup, stepList, shipRows, ship, newest, pull, send, data, set: (w, d, c) => { data[w] = d; ctx = c; open = w; }},
   };
 })();
