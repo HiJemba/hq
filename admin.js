@@ -72,15 +72,18 @@
     throw res.status === 429 ? "many" : Object.hasOwn(S.tr, "e_" + out.code) ? out.code : "net";
   }
   const codeOf = (e) => typeof e === "string" ? e : "net";
-  const listOf = (id) => lists[id] = lists[id] || {show: LISTS[id].show[0], q: "", items: [], total: 0, page: 0, box: {}};
+  const listOf = (id) => lists[id] = lists[id] || {show: LISTS[id].show[0], q: "", items: [], total: 0, size: 50, at: 0, box: {}};
 
-  async function load(id, more = false) {
-    const g = gen, l = listOf(id), run = l.run = (l.run || 0) + 1, page = more ? l.page + 1 : 0;
+  const writing = (l) => Object.values(l.box).some(b => b.kind || b.busy);
+  // "More" asks for the page that holds the next unseen row: decided rows have left the list, so the pages have moved up.
+  async function load(id, more = false, quiet = false) {
+    const g = gen, l = listOf(id), run = l.run = (l.run || 0) + 1, page = more ? Math.floor(l.items.length / (l.size || 50)) : 0;
     l.busy = true; l.error = "";
     try {
       const r = await ask(LISTS[id].path, {show: l.show, q: l.q.trim(), page}); if (g !== gen || run !== l.run) return;
+      if (quiet && writing(l)) { l.busy = false; return; }
       const seen = new Set(more ? l.items.map(x => x.id) : []);
-      Object.assign(l, {items: [...(more ? l.items : []), ...r.items.filter(x => !x.id || !seen.has(x.id))], total: r.total, page, ready: true});
+      Object.assign(l, {items: [...(more ? l.items : []), ...r.items.filter(x => !x.id || !seen.has(x.id))], total: r.total, size: r.page_size, at: Date.now(), ready: true});
       if (!more) l.box = {};
       if (r.reasons) l.reasons = r.reasons;
       if (id === "adm-docs") waiting = r.waiting;
@@ -89,6 +92,8 @@
     } catch (e) { if (g !== gen || run !== l.run) return; l.error = codeOf(e); }
     l.busy = false; fill(id);
   }
+  // A list that has been on the screen for a while is asked again when its page is opened, never under something being written.
+  function renew(id, age) { const l = lists[id]; if (l && l.ready && !l.busy && !l.error && l.items.length <= l.size && !writing(l) && Date.now() - l.at > age) load(id, false, true); }
   async function loadCatalog() {
     const g = gen; catalog = {busy: true, open: (catalog && catalog.open) || new Set()};
     try { const r = await ask("catalog"); if (g !== gen) return; Object.assign(catalog, r); } catch (e) { if (g !== gen) return; catalog.error = codeOf(e); }
@@ -190,7 +195,7 @@
     if (id === "adm-jobs" && l.active) l.active--;
     for (const k of Object.keys(lists)) if (k === "adm-log") delete lists[k];
     fill(id); ctx.badge();
-    if (l.show !== "waiting" && l.show !== "active") load(id);
+    if ((l.show !== "waiting" && l.show !== "active") || (!l.items.length && l.total > 0)) load(id);
   }
   async function openFile(x, what) {
     const l = lists["adm-docs"], g = gen, tab = window.open("", "_blank"); // opened in the tap itself, or the phone blocks it
@@ -246,7 +251,7 @@
     const id = section();
     if ((el = hit(e, "data-hqa-show"))) { const l = listOf(id); l.show = el.dataset.hqaShow; l.items = []; l.ready = false; load(id); paint(); }
     else if ((el = hit(e, "data-hqa-more"))) { el.disabled = true; load(id, true); }
-    else if (hit(e, "data-hqa-again")) { if (id === "adm-catalog") { catalog = null; } else lists[id].error = ""; paint(); }
+    else if (hit(e, "data-hqa-again")) { if (id === "adm-catalog") catalog = null; else load(id); paint(); }
     else if (hit(e, "data-hqa-hide")) hideEmpty();
     else if ((el = hit(e, "data-hqa-flag"))) { const q = findQ(el.closest("[data-hqa-question]").dataset.hqaQuestion); if (q) change(q.id, {[el.dataset.hqaFlag]: !q[el.dataset.hqaFlag]}); }
     else {
@@ -283,11 +288,11 @@
     use(c) { ctx = c; },
     // The panel repaints itself every few minutes: the page that is already there stays, with whatever is being written in it.
     keep() { const now = document.querySelector("[data-hqa-root]"); if (!now) return; if (root && lang === L() && root.hasChildNodes()) now.replaceWith(root); else { root = now; painted = ""; } },
-    // How many documents wait is asked once after sign-in, for the number on the button.
-    warm() { if (!warmed && can()) { warmed = true; load("adm-docs"); } },
-    shown(on) { open = on; if (open && painted !== section()) paint(); },
+    // How many documents wait is asked after sign-in and every 15 minutes, for the number on the button.
+    warm() { if (!can()) return; if (!warmed) { warmed = true; load("adm-docs"); } else renew("adm-docs", 15 * 60000); },
+    shown(on) { open = on; if (open && painted !== section()) paint(); if (open) renew(section(), 60000); },
     person: (id) => can() ? `<article class="svc-card hqa-person" data-hqa-person="${esc(id)}">${personHtml(id)}</article>` : "",
     reset() { gen++; clearTimeout(typing); for (const k of Object.keys(lists)) delete lists[k]; moves.clear(); ctx = null; root = null; open = false; catalog = null; waiting = null; warmed = false; painted = ""; },
-    _test: {S, LISTS, ROW, lists, moves, rows, load, loadCatalog, catalogPage, personHtml, mark, change, act, loadMoves, catalog: () => catalog, CANCEL_TEXT},
+    _test: {S, LISTS, ROW, lists, moves, rows, load, loadCatalog, catalogPage, personHtml, mark, change, act, loadMoves, renew, catalog: () => catalog, CANCEL_TEXT},
   };
 })();
