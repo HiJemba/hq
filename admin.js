@@ -47,15 +47,17 @@
     "adm-subs": {path: "subscriptions", show: ["paid", "all"], find: "find_sub"},
     "adm-log": {path: "log", show: ["changes", "looks", "failed"]},
   };
-  const {esc, num, cash} = window.HQ_SERVICES.kit, {pill, word, good, day, moment, calendar, safe} = window.HQ_PEOPLE.kit;
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const {num, cash} = window.HQ_SERVICES.kit, {pill, word, good, day, moment, calendar, safe} = window.HQ_PEOPLE.kit;
   let ctx = null, root = null, open = false, gen = 0, typing = null, painted = "", lang = "", catalog = null, waiting = null, warmed = false;
-  const lists = {}, moves = {};
+  const lists = {}, moves = new Map();
   const L = () => (ctx && ctx.lang() === "en" ? "en" : "tr");
   const T = (k) => S[L()][k] || k;
   const named = (p, k) => { const x = String(k || ""), key = p + x.replace(/\./g, "_"); return Object.hasOwn(S[L()], key) ? T(key) : x.replace(/[_.]/g, " ") || "–"; };
   const can = () => !!(ctx && ctx.admin && !ctx.viewer());
   const plain = () => location.hash.slice(1).split("/")[0];
-  const section = () => PAGES.includes(plain()) ? plain() : PAGES[0];
+  // Always one of our own names, never the text from the address itself.
+  const pageOf = (id) => PAGES.find(p => p === id) || PAGES[0], section = () => pageOf(plain());
   const btn = (attr, text, cls = "") => `<button type="button" class="hqa-btn ${cls}" ${attr}>${esc(text)}</button>`;
   const seg = (attr, on, opts) => `<div class="hqp-seg hqa-seg" role="group">${opts.map(([v, l]) => `<button type="button" ${attr}="${v}" aria-pressed="${v === on}"${v === on ? ' class="on"' : ""}>${esc(l)}</button>`).join("")}</div>`;
   const facts = (l) => { const x = l.filter(r => r[1]); return x.length ? `<dl class="hqa-facts">${x.map(([k, v]) => `<div><dt>${esc(T(k))}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""; };
@@ -96,16 +98,16 @@
   function fill(id) { const el = root && root.querySelector(`[data-hqa-rows="${id}"]`); if (el) el.innerHTML = rows(id); }
   function fillRow(id, key) {
     const l = lists[id], x = l && l.items.find(r => r.id === key), el = root && root.querySelector(`[data-hqa-row="${CSS.escape(key)}"]`); if (!x || !el) return;
-    el.outerHTML = ROW[id](x, l);
+    el.outerHTML = rowHtml(id, x, l);
   }
 
   // ---------- rows ----------
   const boxOf = (l, x) => l.box[x.id] || {};
   const ROW = {
     "adm-docs"(d, l) {
-      const b = boxOf(l, d), checks = Object.entries(d.checks || {}), off = b.busy ? "disabled" : "";
-      const form = b.kind ? `<div class="hqa-box ${b.kind}">${b.kind === "reject" ? `<label>${esc(T("reason"))}<select data-hqa-f="reason">${(l.reasons || ["other"]).map(r => `<option value="${esc(r)}"${r === b.reason ? " selected" : ""}>${esc(named("r_", r))}</option>`).join("")}</select></label>` : ""}
-        <label>${esc(T("note"))}<textarea rows="2" maxlength="500" data-hqa-f="note">${esc(b.note || "")}</textarea></label><div class="hqa-acts">${btn(`data-hqa-decide="${b.kind}" ${off}`, T(b.kind + "_now"), b.kind === "approve" ? "go" : "stop")}${btn(`data-hqa-close ${off}`, T("give_up"))}</div></div>` : "";
+      const b = boxOf(l, d), checks = Object.entries(d.checks || {}), off = b.busy ? "disabled" : "", kind = b.kind === "reject" ? "reject" : "approve";
+      const form = b.kind ? `<div class="hqa-box ${kind}">${kind === "reject" ? `<label>${esc(T("reason"))}<select data-hqa-f="reason">${(l.reasons || ["other"]).map(r => `<option value="${esc(r)}"${r === b.reason ? " selected" : ""}>${esc(named("r_", r))}</option>`).join("")}</select></label>` : ""}
+        <label>${esc(T("note"))}<textarea rows="2" maxlength="500" data-hqa-f="note">${esc(b.note || "")}</textarea></label><div class="hqa-acts">${btn(`data-hqa-decide="${kind}" ${off}`, T(kind + "_now"), kind === "approve" ? "go" : "stop")}${btn(`data-hqa-close ${off}`, T("give_up"))}</div></div>` : "";
       return `<li class="hqa-item" data-hqa-row="${esc(d.id)}"><div class="hqa-top"><div><strong>${esc([word("d_", d.type), d.trade].filter(Boolean).join(" · "))}</strong><small>${person("pro", d.pro_id, d.pro)}</small></div>${pill(d.status === "pending" ? T(d.needs_person ? "f_waiting" : "f_pending") : word("s_", d.status), good(d.status) || "mid")}</div>
         ${facts([["holder", d.holder], ["number", d.number], ["issuer", d.authority || d.issuer], ["coverage", d.coverage ? cash(d.coverage, "CAD") : ""], ["issued", d.issued_at && calendar(d.issued_at)], ["expires", d.expires_at && calendar(d.expires_at)], ["sent", moment(d.submitted_at)], ["decided", moment(d.reviewed_at)], ["reason", d.status === "rejected" && d.reason ? named("r_", d.reason) : ""]])}
         ${d.note ? `<p class="hqa-note">${esc(d.note)}</p>` : ""}${checks.length ? `<div class="hqm-chips" aria-label="${esc(T("checks"))}">${checks.map(([k, ok]) => pill(`${ok ? "✓" : "✕"} ${named("c_", k)}`, ok ? "ok" : "bad")).join("")}</div>` : ""}
@@ -130,6 +132,7 @@
       return `<li class="hqa-item"><div class="hqa-top"><div><strong>${esc(named("a_", a.action))}</strong><small>${esc([moment(a.at), who && `${T("by")}: ${who}`].filter(Boolean).join(" · "))}</small></div>${a.ok ? "" : pill(T("failed"), "bad")}</div>${lines ? `<ul class="hqa-diff">${lines}</ul>` : ""}${a.error ? `<p class="hqa-err">${esc(a.error)}</p>` : ""}</li>`;
     },
   };
+  const rowHtml = (id, x, l) => { const make = Object.hasOwn(ROW, id) ? ROW[id] : null; return typeof make === "function" ? make(x, l) : ""; };
   function parse(x) { try { const o = typeof x === "string" ? JSON.parse(x) : x; return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } }
   const said = (v) => { const x = show(v); return Object.hasOwn(S[L()], "v_" + x) ? T("v_" + x) : x || "–"; };
   const show = (v) => v == null ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0, 200);
@@ -138,7 +141,7 @@
     const l = lists[id]; if (!l || (l.busy && !l.ready) || (!l.ready && !l.error)) return `<p class="hqp-say">${esc(T("loading"))}</p>`;
     if (l.error) return problem(l.error);
     if (!l.items.length) return `<p class="svc-empty">${esc(T(id === "adm-docs" && l.show === "waiting" ? "none_waiting" : "none"))}</p>`;
-    return `<ul class="hqa-list">${l.items.map(x => ROW[id](x, l)).join("")}</ul>` + (l.items.length < l.total ? `<button type="button" class="hqp-more" data-hqa-more="${id}"${l.busy ? " disabled" : ""}>${esc(T("more"))} (${num(l.total - l.items.length, 0)})</button>` : "");
+    return `<ul class="hqa-list">${l.items.map(x => rowHtml(id, x, l)).join("")}</ul>` + (l.items.length < l.total ? `<button type="button" class="hqp-more" data-hqa-more="${id}"${l.busy ? " disabled" : ""}>${esc(T("more"))} (${num(l.total - l.items.length, 0)})</button>` : "");
   }
   function listPage(id) {
     const l = listOf(id), def = LISTS[id]; if (!l.ready && !l.busy && !l.error) load(id);
@@ -203,7 +206,7 @@
 
   // ---------- a person's page: sign-ins, actions, mark ----------
   function personHtml(id) {
-    const m = moves[id], head = `<h3>${esc(T("moves"))}</h3>`;
+    const m = moves.get(id), head = `<h3>${esc(T("moves"))}</h3>`;
     if (!m) return head + btn("data-hqa-moves", T("moves_open"));
     if (m.busy) return head + `<p class="hqp-say">${esc(T("loading"))}</p>`;
     if (m.error) return head + problem(m.error);
@@ -213,12 +216,12 @@
   }
   const fillPerson = (id) => { const el = document.querySelector(`[data-hqa-person="${CSS.escape(id)}"]`); if (el) el.innerHTML = personHtml(id); };
   async function loadMoves(id) {
-    const g = gen, m = moves[id] = {busy: true}; fillPerson(id);
+    const g = gen, m = {busy: true}; moves.set(id, m); fillPerson(id);
     try { const r = await ask("activity", {id}); if (g !== gen) return; m.data = r; } catch (e) { if (g !== gen) return; m.error = codeOf(e); }
     m.busy = false; fillPerson(id);
   }
   async function mark(id, tag) {
-    const g = gen, m = moves[id]; if (!m || !m.data || m.saving || (m.data.tag || "none") === tag) return; m.saving = true; m.markError = "";
+    const g = gen, m = moves.get(id); if (!m || !m.data || m.saving || (m.data.tag || "none") === tag) return; m.saving = true; m.markError = "";
     try { const r = await ask("tag", {id, tag: tag === "none" ? null : tag}); if (g !== gen) return; m.data.tag = r.tag; ctx.toast(T("saved")); } catch (e) { if (g !== gen) return; m.markError = codeOf(e); }
     m.saving = false; fillPerson(id);
   }
@@ -260,7 +263,7 @@
   });
   document.addEventListener("input", e => {
     if (!can() || !root || !root.contains(e.target)) return;
-    if (e.target.matches("[data-hqa-q]")) { const id = e.target.dataset.hqaQ, l = listOf(id); l.q = e.target.value; clearTimeout(typing); typing = setTimeout(() => { if (can()) load(id); }, 350); }
+    if (e.target.matches("[data-hqa-q]")) { const id = pageOf(e.target.dataset.hqaQ), l = listOf(id); l.q = e.target.value; clearTimeout(typing); typing = setTimeout(() => { if (can()) load(id); }, 350); }
     else if (e.target.matches("[data-hqa-f]")) { const [, l, x] = rowOf(e.target); if (x && l.box[x.id]) l.box[x.id][e.target.dataset.hqaF] = e.target.value; }
   });
   document.addEventListener("change", e => {
@@ -284,7 +287,7 @@
     warm() { if (!warmed && can()) { warmed = true; load("adm-docs"); } },
     shown(on) { open = on; if (open && painted !== section()) paint(); },
     person: (id) => can() ? `<article class="svc-card hqa-person" data-hqa-person="${esc(id)}">${personHtml(id)}</article>` : "",
-    reset() { gen++; clearTimeout(typing); for (const o of [lists, moves]) for (const k of Object.keys(o)) delete o[k]; ctx = null; root = null; open = false; catalog = null; waiting = null; warmed = false; painted = ""; },
+    reset() { gen++; clearTimeout(typing); for (const k of Object.keys(lists)) delete lists[k]; moves.clear(); ctx = null; root = null; open = false; catalog = null; waiting = null; warmed = false; painted = ""; },
     _test: {S, LISTS, ROW, lists, moves, rows, load, loadCatalog, catalogPage, personHtml, mark, change, act, loadMoves, catalog: () => catalog, CANCEL_TEXT},
   };
 })();
