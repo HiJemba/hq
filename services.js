@@ -44,8 +44,8 @@
       g_app: "Uygulama", g_infra: "Altyapı", g_store: "Mağazalar", g_mail: "Alan adı ve e-posta",
       ok: "Çalışıyor", warn: "Dikkat", fail: "Sorun var", unknown: "Bilinmiyor", busy: "Deneniyor", test_mode: "Test modu",
       open: "Hesabı aç", bill: "Fatura", try: "Kendin dene", only: "Bunu test et", close: "Kapat", owner: "Hesap", local: "Bu bilgisayarda doğru Chrome hesabıyla aç", noprofile: "Bu hesap bu bilgisayardaki Chrome'da ekli değil; düz bağlantı açılır.",
-      free: "Ücretsiz", included: "dahil", per_month: "ay", per_year: "yıl", once: "bir kez", commission: "Satıştan kesinti", k_free: "Sürekli ücreti yok", k_monthly: "Aylık", k_usage: "Kullandıkça", k_yearly: "Yıllık", inside_free: "Ücretsiz sınırda",
-      s_test: "Test", s_mail: "Alan adı, posta", s_usage: "Kullanım", money: "Ücretler", paid: "Ödenenler", total: "Bugüne kadar ödenen", by_month: "Ay ay ödenen", all_split: "Toplamın dağılımı", month_split: "Ayın dağılımı", prev: "Önceki ay", next: "Sonraki ay", going: "ay sürüyor", nothing: "Ödeme yok", table: "Ödeme listesi", est: "tahmini", fxnote: "Dolarlar, ödeme gününün Kanada Merkez Bankası kuruyla çevrildi; bankanın kestiği tutar biraz farklı olabilir.", avg: "Aylık ortalama", other: "Diğer", date: "Tarih", service: "Servis", amount: "Tutar", month: "Ay",
+      free: "Ücretsiz", included: "dahil", per_month: "ay", per_year: "yıl", once: "bir kez", commission: "Satıştan kesinti", k_free: "Sürekli ücreti yok", k_monthly: "Aylık", k_usage: "Kullandıkça", k_yearly: "Yıllık", inside_free: "Ücretsiz sınırda", no_fee: "Ödeme kaydı yok", no_amount: "tutar bildirilmiyor", no_limit: "Servis limit bildirmiyor", plan: "Plan", from_api: "Servisin kendisinden okundu", from_bill: "Son fatura", from_year: "Son 12 ayın faturaları toplamı", from_notice: "Servisin yenileme bildirimi", from_last: "Tutar bir önceki faturadan; yeni fatura farklı olabilir.",
+      s_test: "Test", s_mail: "Alan adı, posta", s_usage: "Kullanım", money: "Ücretler", paid: "Ödenenler", total: "Bugüne kadar ödenen", by_month: "Ay ay ödenen", all_split: "Toplamın dağılımı", month_split: "Ayın dağılımı", prev: "Önceki ay", next: "Sonraki ay", going: "ay sürüyor", nothing: "Ödeme yok", table: "Ödeme listesi", est: "tahmini", fxnote: "Dolarlar, ödeme gününün Kanada Merkez Bankası kuruyla çevrildi; bankanın kestiği tutar biraz farklı olabilir.", norate: "{n} ödeme bu toplamda yok: günün kuru henüz okunamadı", avg: "Aylık ortalama", other: "Diğer", date: "Tarih", service: "Servis", amount: "Tutar", month: "Ay",
       usage: "Kullanım ve limit", days_left: "gün yeter", credit: "Kredi", balance: "Bakiye", cal: "Takvim", later: "Daha sonra", today: "bugün", tomorrow: "yarın", days: "gün",
       t_manual: "Sen yenileyeceksin", t_auto: "Kendi yenilenir", t_pay: "Ödeme", t_end: "Bilerek bitiyor",
       w_membership: "Üyelik", w_mailbox: "E-posta kutusu", w_renew: "Yenileme", w_credit_out: "Kredi bitiyor", w_card: "Kart bitiyor", w_ssl: "SSL", w_key: "API anahtarı", w_secret: "Giriş anahtarı", w_cert: "iOS sertifikası", w_profile: "iOS profili", w_domain: "Alan adı", w_let_go: "Bırakılıyor", w_monthly: "Aylık ödeme",
@@ -59,8 +59,8 @@
       g_app: "App", g_infra: "Infrastructure", g_store: "Stores", g_mail: "Domains and email",
       ok: "Working", warn: "Attention", fail: "Problem", unknown: "Unknown", busy: "Testing", test_mode: "Test mode",
       open: "Open account", bill: "Billing", try: "Try it yourself", only: "Test this one", close: "Close", owner: "Account", local: "Open with the right Chrome account on this computer", noprofile: "This account is not in Chrome on this computer; a plain link opens.",
-      free: "Free", included: "included", per_month: "mo", per_year: "yr", once: "one time", commission: "Cut from sales", k_free: "No running fee", k_monthly: "Monthly", k_usage: "Pay as you go", k_yearly: "Yearly", inside_free: "Within free limit",
-      s_test: "Test", s_mail: "Domains, mail", s_usage: "Usage", money: "Fees", paid: "Payments", total: "Paid to date", by_month: "Paid per month", all_split: "Split of the total", month_split: "Split of the month", prev: "Previous month", next: "Next month", going: "month in progress", nothing: "No payments", table: "Payment list", est: "estimate", fxnote: "US dollars are converted at the Bank of Canada rate of the payment day; the amount your bank charged can differ slightly.", avg: "Monthly average", other: "Other", date: "Date", service: "Service", amount: "Amount", month: "Month",
+      free: "Free", included: "included", per_month: "mo", per_year: "yr", once: "one time", commission: "Cut from sales", k_free: "No running fee", k_monthly: "Monthly", k_usage: "Pay as you go", k_yearly: "Yearly", inside_free: "Within free limit", no_fee: "No payment on record", no_amount: "amount not reported", no_limit: "The service reports no limit", plan: "Plan", from_api: "Read from the service itself", from_bill: "Last bill", from_year: "Sum of the last 12 months' bills", from_notice: "The service's renewal notice", from_last: "Amount from the previous bill; the new one can differ.",
+      s_test: "Test", s_mail: "Domains, mail", s_usage: "Usage", money: "Fees", paid: "Payments", total: "Paid to date", by_month: "Paid per month", all_split: "Split of the total", month_split: "Split of the month", prev: "Previous month", next: "Next month", going: "month in progress", nothing: "No payments", table: "Payment list", est: "estimate", fxnote: "US dollars are converted at the Bank of Canada rate of the payment day; the amount your bank charged can differ slightly.", norate: "{n} payments are not in this total: no exchange rate yet", avg: "Monthly average", other: "Other", date: "Date", service: "Service", amount: "Amount", month: "Month",
       usage: "Usage and limits", days_left: "days left", credit: "Credit", balance: "Balance", cal: "Calendar", later: "Later", today: "today", tomorrow: "tomorrow", days: "days",
       t_manual: "You renew it", t_auto: "Renews itself", t_pay: "Payment", t_end: "Ending on purpose",
       w_membership: "Membership", w_mailbox: "Mailbox", w_renew: "Renewal", w_credit_out: "Credit runs out", w_card: "Card expires", w_ssl: "SSL", w_key: "API key", w_secret: "Sign-in key", w_cert: "iOS certificate", w_profile: "iOS profile", w_domain: "Domain", w_let_go: "Letting go", w_monthly: "Monthly payment",
@@ -112,16 +112,25 @@
   const bar = (pct, cls = "") => `<svg class="svc-bar ${cls}" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="t" width="100" height="6"/><rect class="f" width="${Math.max(1.5, Math.min(100, pct)).toFixed(1)}" height="6"/></svg>`;
   const level = (pct) => pct >= 90 ? "bad" : pct >= 75 ? "mid" : "";
   const usageName = (u) => S[L()]["u_" + u.k] || u.k;
-  const usageText = (u) => u.unit === "%" ? `%${num(u.used, 0)}` : u.unit === "$" ? `US$${num(u.used, 0)} / ${num(u.limit, 0)}` : `${num(u.used, u.used < 1 ? 2 : 0)} / ${num(u.limit, 0)}${u.unit ? " " + u.unit : ""}`;
+  // The limit comes from the service; without one only the used amount is shown, never a guess (Cem, 2026-12-31).
+  const share = (u) => u.limit > 0 ? 100 * u.used / u.limit : null;
+  const usageText = (u) => { const max = u.limit > 0 ? ` / ${num(u.limit, 2)}` : ""; return u.unit === "%" ? `%${num(u.used, 0)}` : u.unit === "$" ? `US$${num(u.used, 2)}${max}` : `${num(u.used, u.used < 1 ? 2 : 0)}${max}${u.unit ? " " + u.unit : ""}`; };
 
   function feeChip(it) {
-    const f = it.fee || {kind: "free"};
+    const f = it.fee || {kind: "none"};
+    if (f.kind === "none") return `<span class="svc-fee free">${esc(T("no_fee"))}</span>`;
     if (f.kind === "free") return `<span class="svc-fee free">${esc(T("free"))}</span>`;
     if (f.kind === "included") return `<span class="svc-fee free">${esc((BRAND[f.by] || "").split(" ")[0])} ${esc(T("included"))}</span>`;
     if (f.commission) return `<span class="svc-fee">${esc(T("commission"))}</span>`;
     if (f.free) return `<span class="svc-fee free">${esc(T("inside_free"))}</span>`;
     const per = f.kind === "yearly" ? "per_year" : f.kind === "once" ? "" : "per_month";
-    return `<span class="svc-fee">${f.est ? "≈ " : ""}${cash(f.amount || 0, f.cur)}${per ? `<small>/${esc(T(per))}</small>` : ` <small>${esc(T("once"))}</small>`}</span>`;
+    if (f.amount == null) return `<span class="svc-fee">${f.kind === "once" ? "" : `${esc(T("k_" + f.kind))}: `}${esc(T("no_amount"))}</span>`;
+    return `<span class="svc-fee">${f.est ? "≈ " : ""}${cash(f.amount, f.cur)}${per ? `<small>/${esc(T(per))}</small>` : ` <small>${esc(T("once"))}</small>`}</span>`;
+  }
+  // Where the amount comes from, under the fee in the detail sheet.
+  function feeSource(it) {
+    const f = it.fee || {}, day = f.date && ["bill", "notice"].includes(f.src) ? `: ${dayName(f.date)}` : "";
+    return f.src ? T("from_" + f.src) + day : "";
   }
   function stateOf(it) {
     const r = running();
@@ -147,7 +156,7 @@
       ${notice || !noCloud || !on ? `<p class="svc-why" role="status">${esc(notice || T(noCloud ? "offline_why" : "cloud_why"))}</p>` : ""}</div></section>`;
   }
   function tile(it) {
-    const s = stateOf(it), top = (it.usage || []).map(u => ({u, p: 100 * u.used / u.limit})).sort((a, b) => b.p - a.p)[0];
+    const s = stateOf(it), top = (it.usage || []).map(u => ({u, p: share(u)})).filter(x => x.p !== null).sort((a, b) => b.p - a.p)[0];
     const label = s === "warn" && it.testMode ? T("test_mode") : T(s);
     return `<button type="button" class="svc-tile ${s}" data-svc-open="${esc(it.id)}"><span class="svc-top">${logo(it.id, 30)}${lamp(s)}</span><strong>${esc(name(it.id))}</strong><span class="svc-state">${esc(label)}</span>${feeChip(it)}${top ? bar(top.p, level(top.p)) : `<span class="svc-nobar"></span>`}</button>`;
   }
@@ -169,7 +178,7 @@
       if (!snap) return out;
       if (GROUP_TAB[id]) { const l = groupItems(GROUP_TAB[id]), bad = l.filter(i => i.state === "fail").length; return {...out, count: bad || `${l.filter(i => i.state === "ok").length}/${l.length}`, alarm: bad > 0}; }
       if (id === "svc-cal") return {...out, count: dateList().length};
-      if (id === "svc-usage") return {...out, count: `%${Math.round(Math.max(0, ...snap.items.flatMap(i => (i.usage || []).map(u => 100 * u.used / u.limit))))}`};
+      if (id === "svc-usage") return {...out, count: `%${Math.round(Math.max(0, ...snap.items.flatMap(i => (i.usage || []).map(u => share(u) || 0))))}`};
       if (id === "svc-fees") return {...out, count: snap.items.filter(i => i.fee && i.fee.amount && ["monthly", "yearly", "usage"].includes(i.fee.kind) && !i.fee.free).length};
       return {...out, count: cash(Math.round(payData().total), "CAD")};
     });
@@ -186,21 +195,23 @@
   }
   function fees() {
     const by = {free: [], monthly: [], usage: [], yearly: []};
-    for (const it of snap.items) { const f = it.fee || {}; if (f.kind === "free" || f.kind === "included" || f.free || f.kind === "once") by.free.push(it); else if (by[f.kind]) by[f.kind].push(it); }
+    for (const it of snap.items) { const f = it.fee || {}; if (["free", "included", "none"].includes(f.kind) || f.free || f.kind === "once") by.free.push(it); else if (by[f.kind]) by[f.kind].push(it); }
     const sum = (l) => { const c = {}; l.forEach(i => { if (i.fee.amount) c[i.fee.cur] = (c[i.fee.cur] || 0) + i.fee.amount; }); return Object.entries(c).map(([k, v]) => cash(v, k)).join(" + "); };
-    return `<div class="svc-fees">${["monthly", "usage", "yearly", "free"].map(k => `<article class="svc-feebox ${k}"><span>${esc(T("k_" + k))}</span><strong>${k === "free" ? by.free.length : (k === "usage" ? "≈ " : "") + sum(by[k])}</strong><div class="svc-logos">${by[k].map(i => `<button type="button" data-svc-open="${esc(i.id)}" title="${esc(name(i.id))}" aria-label="${esc(name(i.id))}">${logo(i.id, 24)}</button>`).join("")}</div></article>`).join("")}</div>`;
+    return `<div class="svc-fees">${["monthly", "usage", "yearly", "free"].map(k => `<article class="svc-feebox ${k}"><span>${esc(T("k_" + k))}</span><strong>${k === "free" ? by.free.length : sum(by[k]) ? (k === "usage" ? "≈ " : "") + sum(by[k]) : "–"}</strong><div class="svc-logos">${by[k].map(i => `<button type="button" data-svc-open="${esc(i.id)}" title="${esc(name(i.id))}" aria-label="${esc(name(i.id))}">${logo(i.id, 24)}</button>`).join("")}</div></article>`).join("")}</div>`;
   }
 
   // ---------- payments ----------
-  const cad = (p) => p.cad != null ? p.cad : p.cur === "CAD" ? p.amount : p.amount * 1.4;  // 1.4: rough rate, only until the agent has the day's own
+  // Until the day's own Bank of Canada rate is there, the rate of the newest payment that has one.
+  const rate = () => { const x = (snap.payments || []).filter(p => p.cur === "USD" && p.cad && p.amount).pop(); return x ? x.cad / x.amount : null; };
+  const cad = (p) => p.cad != null ? p.cad : p.cur === "CAD" ? p.amount : rate() ? p.amount * rate() : null; // null: no rate yet, so not in any total
   function payData() {
     const list = snap.payments || [], sums = {};
     list.forEach(p => { const m = p.date.slice(0, 7); (sums[m] = sums[m] || []).push(p); });
     const n = new Date(), now = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`, months = [];
-    if (list.length) for (let [y, m] = list[0].date.split("-").map(Number); ;) { const k = `${y}-${String(m).padStart(2, "0")}`; months.push({m: k, list: sums[k] || [], sum: (sums[k] || []).reduce((a, p) => a + cad(p), 0)}); if (k >= now) break; if (++m > 12) { m = 1; y++; } }
-    return {list, months, now, total: list.reduce((a, p) => a + cad(p), 0)};
+    if (list.length) for (let [y, m] = list[0].date.split("-").map(Number); ;) { const k = `${y}-${String(m).padStart(2, "0")}`; months.push({m: k, list: sums[k] || [], sum: (sums[k] || []).reduce((a, p) => a + (cad(p) || 0), 0)}); if (k >= now) break; if (++m > 12) { m = 1; y++; } }
+    return {list, months, now, total: list.reduce((a, p) => a + (cad(p) || 0), 0), norate: list.filter(p => cad(p) == null).length};
   }
-  const splitOf = (list) => { const c = {}; list.forEach(p => { c[p.id] = (c[p.id] || 0) + cad(p); }); return Object.entries(c).map(([id, v]) => ({id, v})).sort((a, b) => (PIE_ORDER.indexOf(a.id) + 1 || 99) - (PIE_ORDER.indexOf(b.id) + 1 || 99)); };
+  const splitOf = (list) => { const c = {}; list.forEach(p => { if (cad(p) != null) c[p.id] = (c[p.id] || 0) + cad(p); }); return Object.entries(c).map(([id, v]) => ({id, v})).sort((a, b) => (PIE_ORDER.indexOf(a.id) + 1 || 99) - (PIE_ORDER.indexOf(b.id) + 1 || 99)); };
   function donut(list, center) {
     const parts = splitOf(list), sum = parts.reduce((a, p) => a + p.v, 0);
     if (!sum) return `<p class="svc-empty">${esc(T("nothing"))}</p>`;
@@ -214,8 +225,8 @@
     if (!month || !d.months.some(x => x.m === month)) { const prev = d.months.filter(x => x.m < d.now); month = (prev[prev.length - 1] || d.months[d.months.length - 1]).m; }
     const i = d.months.findIndex(x => x.m === month), sel = d.months[i];
     const full = d.months.filter(x => x.m < d.now), avg = full.length ? full.reduce((a, x) => a + x.sum, 0) / full.length : 0;
-    const rows = d.list.slice().reverse().map(p => `<tr><td>${esc(p.date)}</td><td>${esc(BRAND[p.id])} · ${esc(name(p.id))}${p.est ? ` <small>(${esc(T("est"))})</small>` : ""}</td><td>${cash(p.amount, p.cur)}</td><td>${p.cur === "CAD" ? "" : "≈ "}${cash(cad(p), "CAD")}</td></tr>`).join("");
-    return `<div class="svc-pay"><article class="svc-card svc-line"><div class="svc-kpis"><div><span>${esc(T("total"))}</span><strong>≈ ${cash(Math.round(d.total), "CAD")}</strong></div><div class="sel"><span>${esc(monthName(month, true))}${month === d.now ? ` · ${esc(T("going"))}` : ""}</span><strong>${cash(Math.round(sel.sum), "CAD")}</strong></div><div><span>${esc(T("avg"))}</span><strong>${cash(Math.round(avg), "CAD")}</strong></div></div>
+    const rows = d.list.slice().reverse().map(p => `<tr><td>${esc(p.date)}</td><td>${esc(BRAND[p.id])} · ${esc(name(p.id))}${p.est ? ` <small>(${esc(T("est"))})</small>` : ""}</td><td>${cash(p.amount, p.cur)}</td><td>${cad(p) == null ? "–" : (p.cur === "CAD" ? "" : "≈ ") + cash(cad(p), "CAD")}</td></tr>`).join("");
+    return `<div class="svc-pay"><article class="svc-card svc-line"><div class="svc-kpis"><div><span>${esc(T("total"))}</span><strong>≈ ${cash(Math.round(d.total), "CAD")}</strong>${d.norate ? `<small>${esc(T("norate").replace("{n}", d.norate))}</small>` : ""}</div><div class="sel"><span>${esc(monthName(month, true))}${month === d.now ? ` · ${esc(T("going"))}` : ""}</span><strong>${cash(Math.round(sel.sum), "CAD")}</strong></div><div><span>${esc(T("avg"))}</span><strong>${cash(Math.round(avg), "CAD")}</strong></div></div>
       <h3>${esc(T("by_month"))}</h3><div class="svc-plot" data-svc-plot></div></article>
       <article class="svc-card"><h3>${esc(T("all_split"))}</h3>${donut(d.list, T("all_split"))}</article>
       <article class="svc-card"><div class="svc-mhead"><h3>${esc(T("month_split"))}</h3><div class="svc-mpick"><button type="button" data-svc-mstep="-1" aria-label="${esc(T("prev"))}"${i <= 0 ? " disabled" : ""}>‹</button><select data-svc-month aria-label="${esc(T("month"))}">${d.months.slice().reverse().map(x => `<option value="${x.m}"${x.m === month ? " selected" : ""}>${esc(monthName(x.m, true))}</option>`).join("")}</select><button type="button" data-svc-mstep="1" aria-label="${esc(T("next"))}"${i >= d.months.length - 1 ? " disabled" : ""}>›</button></div></div>${donut(sel.list, monthName(month, true))}</article></div>
@@ -246,8 +257,9 @@
   // ---------- usage and calendar ----------
   function gauges() {
     const cards = [];
-    for (const it of snap.items) (it.usage || []).map(u => ({u, p: 100 * u.used / u.limit})).sort((a, b) => b.p - a.p).slice(0, 2).forEach(({u, p}) => {
+    for (const it of snap.items) (it.usage || []).map(u => ({u, p: share(u)})).sort((a, b) => (b.p ?? -1) - (a.p ?? -1)).slice(0, 2).forEach(({u, p}) => {
       const C = Math.PI * 40;
+      if (p === null) { cards.push(`<button type="button" class="svc-gauge bal" data-svc-open="${esc(it.id)}"><span class="svc-glogo">${logo(it.id, 20)}</span><strong class="big">${esc(usageText(u))}</strong><span class="gn">${esc(usageName(u))}</span><b>${esc(T("no_limit"))}</b></button>`); return; }
       cards.push(`<button type="button" class="svc-gauge" data-svc-open="${esc(it.id)}"><span class="svc-glogo">${logo(it.id, 20)}</span><svg viewBox="0 0 100 58" aria-hidden="true"><path class="t" d="M10 52a40 40 0 0 1 80 0"/><path class="f ${level(p)}" d="M10 52a40 40 0 0 1 80 0" stroke-dasharray="${Math.max(2, C * Math.min(1, p / 100)).toFixed(1)} 200"/></svg><strong>%${p < 1 && p > 0 ? "<1" : Math.round(p)}</strong><span class="gn">${esc(usageName(u))}</span>${u.unit === "%" ? "" : `<b>${esc(usageText(u))}</b>`}</button>`);
     });
     const money = snap.items.filter(i => i.balance).map(it => { const b = it.balance, d = b.days, cls = d == null ? "" : d <= 14 ? "bad" : d <= 45 ? "mid" : "";
@@ -256,7 +268,7 @@
   }
   function dateList() {
     const out = [];
-    (snap.dates || []).forEach((d, k) => { const same = out.find(o => o.date === d.date && o.what === d.what && o.id === d.id && o.type === d.type); if (same) { same.names.push(d.name); if (d.amount) same.amount = (same.amount || 0) + d.amount; } else out.push({...d, names: [d.name], k}); });
+    (snap.dates || []).forEach((d, k) => { const same = out.find(o => o.date === d.date && o.what === d.what && o.id === d.id && o.type === d.type); if (same) { same.names.push(d.name); if (d.amount) { same.amount = (same.amount || 0) + d.amount; same.cur = d.cur; if (d.est) same.est = true; if (d.src) same.src = d.src; } } else out.push({...d, names: [d.name], k}); });
     return out.filter(d => daysTo(d.date) >= 0);
   }
   const urgency = (d) => { const n = daysTo(d.date); return d.type === "manual" || d.what === "credit_out" ? (n <= 14 ? "bad" : n <= 60 ? "mid" : d.type) : d.type; };
@@ -267,7 +279,7 @@
     const chip = (d, long) => `<button type="button" class="svc-date ${urgency(d)}" data-svc-date="${d.k}"><b>${long ? esc(d.date.slice(0, 7).split("-").reverse().join(".")) : Number(d.date.slice(8))}</b>${logo(d.id, 20)}<span>${esc(T("w_" + d.what))}${d.names.length > 1 ? ` ×${d.names.length}` : ""}</span><i>${TYPE_ICON[d.type]}</i></button>`;
     // At most three dates under each other; a busy month grows sideways, so quiet months stay short.
     const days = (l, long) => `<div class="days">${l.map(d => chip(d, long)).join("")}</div>`, wide = (l) => l.length > 3 ? ` w${Math.min(4, Math.ceil(l.length / 3))}` : "";
-    return `<div class="svc-next">${first.map(d => { const left = daysTo(d.date); return `<button type="button" class="svc-count ${urgency(d)}" data-svc-date="${d.k}">${logo(d.id, 28)}<strong>${left > 1 ? left : esc(inDays(left))}${left > 1 ? `<small>${esc(T("days"))}</small>` : ""}</strong><span>${esc(BRAND[d.id] || d.name)}</span><b>${esc(T("w_" + d.what))}${d.amount ? ` · ${cash(d.amount, d.cur)}` : ""}</b></button>`; }).join("")}</div>
+    return `<div class="svc-next">${first.map(d => { const left = daysTo(d.date); return `<button type="button" class="svc-count ${urgency(d)}" data-svc-date="${d.k}">${logo(d.id, 28)}<strong>${left > 1 ? left : esc(inDays(left))}${left > 1 ? `<small>${esc(T("days"))}</small>` : ""}</strong><span>${esc(BRAND[d.id] || d.name)}</span><b>${esc(T("w_" + d.what))}${d.amount ? ` · ${d.est ? "≈ " : ""}${cash(d.amount, d.cur)}` : ""}</b></button>`; }).join("")}</div>
       <div class="svc-legend">${["manual", "pay", "auto", "end"].map(k => `<span class="${k}"><i>${TYPE_ICON[k]}</i>${esc(T("t_" + k))}</span>`).join("")}</div>
       <div class="svc-cal" data-svc-cal tabindex="0" role="group" aria-label="${esc(T("cal"))}">${cols.map((c, i) => `<div class="mo${i ? "" : " now"}${wide(c.list)}"><h4>${esc(monthName(c.m))}${i === 0 || c.m.endsWith("-01") ? ` <small>${c.m.slice(0, 4)}</small>` : ""}</h4>${days(c.list)}</div>`).join("")}${later.length ? `<div class="mo later${wide(later)}"><h4>${esc(T("later"))}</h4>${days(later, true)}</div>` : ""}</div>`;
   }
@@ -307,16 +319,17 @@
     if (dt) {
       const o = item(dt.id), left = daysTo(dt.date), u = urgency(dt);
       d.innerHTML = `<div class="svc-sh">${logo(dt.id, 34)}<div><h2>${esc(T("w_" + dt.what))}</h2><span>${esc(BRAND[dt.id] || "")}</span></div>${close}</div><div class="svc-big ${u}"><strong>${left > 1 ? left : esc(inDays(left))}</strong>${left > 1 ? `<span>${esc(T("days"))}</span>` : ""}<b>${esc(dayName(dt.date))}</b>${dt.amount ? `<b>${dt.est ? "≈ " : ""}${cash(dt.amount, dt.cur)}</b>` : ""}</div>
-        <ul class="svc-names">${dt.names.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="svc-say"><i class="${dt.type}">${TYPE_ICON[dt.type]}</i>${esc(T(dt.what === "credit_out" ? "d_credit_out" : "d_" + dt.type))}</p><div class="svc-acts">${o ? actions(o) : ""}</div>`;
+        <ul class="svc-names">${dt.names.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="svc-say"><i class="${dt.type}">${TYPE_ICON[dt.type]}</i>${esc(T(dt.what === "credit_out" ? "d_credit_out" : "d_" + dt.type))}${dt.src === "last" ? ` ${esc(T("from_last"))}` : ""}</p><div class="svc-acts">${o ? actions(o) : ""}</div>`;
     } else {
       const s = stateOf(it), r = running(), free = !(r || (pending && pending.phase === "sent")), dates = dateList().filter(x => x.id === it.id);
       const lights = it.lights.filter((l, i, all) => all.findIndex(x => x.n === l.n && x.t === l.t) === i).sort((a, b) => "fail warn unknown ok".indexOf(a.s) - "fail warn unknown ok".indexOf(b.s));
       const box = smsBox() || {left: snap.sms ? snap.sms.left : 0}, sms = it.id === "vonage" && !ctx.viewer() && snap.sms ? `<form class="svc-sms" data-svc-sms><b>${esc(T("sms"))}</b><div><input type="tel" data-svc-phone autocomplete="tel" inputmode="tel" placeholder="${esc(T("sms_ph"))}" aria-label="${esc(T("sms_ph"))}" maxlength="20"><button type="submit"${free && smsBox() && box.left > 0 ? "" : " disabled"}>${esc(free ? T("sms_go") : sending())}</button></div><small>${esc(T("sms_note"))} ${box.left} ${esc(T("sms_left"))}.</small>${smsNote ? `<p class="${smsNote.ok ? "ok" : "bad"}" role="status">${esc(smsNote.text)}</p>` : ""}</form>` : "";
       d.innerHTML = `<div class="svc-sh">${logo(it.id, 34)}<div><h2>${esc(name(it.id))}</h2><span>${esc(BRAND[it.id] || it.name)}</span></div><span class="svc-pill ${s}">${lamp(s)}${esc(s === "warn" && it.testMode ? T("test_mode") : T(s))}</span>${close}</div>
         <div class="svc-acts">${actions(it)}${ctx.viewer() ? "" : `<button type="button" class="svc-act test" data-svc-one="${esc(it.id)}"${free && ready() ? "" : " disabled"}>${esc(free ? "▶ " + T("only") : T("testing"))}</button>`}</div>${notice ? `<p class="svc-why">${esc(notice)}</p>` : ""}
-        <div class="svc-facts">${feeChip(it)}${it.balance ? `<span class="svc-fee">${esc(T(it.balance.credit ? "credit" : "balance"))} ${cash(it.balance.left, it.balance.cur)}</span>` : ""}${it.at ? `<span class="svc-fee">${esc(T("last"))}: ${esc(ago(it.at))}</span>` : ""}</div>
+        <div class="svc-facts">${it.plan ? `<span class="svc-fee">${esc(T("plan"))}: ${esc(it.plan)}</span>` : ""}${feeChip(it)}${it.balance ? `<span class="svc-fee">${esc(T(it.balance.credit ? "credit" : "balance"))} ${cash(it.balance.left, it.balance.cur)}</span>` : ""}${it.at ? `<span class="svc-fee">${esc(T("last"))}: ${esc(ago(it.at))}</span>` : ""}</div>
+        ${feeSource(it) ? `<p class="svc-owner">${esc(feeSource(it))}</p>` : ""}
         <ul class="svc-lights">${lights.map(l => `<li class="${l.s}">${lamp(l.s)}<span>${esc(l.n)}${l.s !== "ok" && l.t ? `<small>${esc(l.t)}</small>` : ""}</span></li>`).join("")}</ul>
-        ${sms}${(it.usage || []).map(u => { const p = 100 * u.used / u.limit; return `<div class="svc-use"><span>${esc(usageName(u))}</span><b>${esc(usageText(u))}</b>${bar(p, level(p))}</div>`; }).join("")}
+        ${sms}${(it.usage || []).map(u => { const p = share(u); return `<div class="svc-use"><span>${esc(usageName(u))}</span><b>${esc(usageText(u))}</b>${p === null ? "" : bar(p, level(p))}</div>`; }).join("")}
         ${dates.length ? `<div class="svc-sdates">${dates.map(x => `<button type="button" class="svc-date ${urgency(x)}" data-svc-date="${x.k}"><b>${inDays(daysTo(x.date))}</b><span>${esc(T("w_" + x.what))}${x.names.length > 1 ? ` ×${x.names.length}` : ""}</span><i>${TYPE_ICON[x.type]}</i></button>`).join("")}</div>` : ""}
         ${it.owner ? `<p class="svc-owner">${esc(T("owner"))}: <b>${esc(it.owner)}</b></p>` : ""}${/Windows/.test(navigator.userAgent) ? `<label class="svc-local"><input type="checkbox" data-svc-local${useLocal() ? " checked" : ""}> ${esc(T("local"))}</label>${useLocal() && !it.profile ? `<p class="svc-owner">${esc(T("noprofile"))}</p>` : ""}` : ""}`;
     }
