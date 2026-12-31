@@ -16,7 +16,6 @@ header button.lang{color:var(--navy);border:1.5px solid var(--line);border-radiu
   .actions{flex-wrap:wrap}
   .actions button{flex:1 1 auto;min-height:44px}
   .decisionform .actions button{min-height:44px}
-  .agentbar{grid-template-columns:repeat(2,minmax(0,1fr))}
   .prtop .badge{white-space:normal}
   .picks{grid-template-columns:1fr}
 }
@@ -55,14 +54,17 @@ details.repbody[open]>summary:after{content:" Kapat ▴"}html[lang=en] details.r
 .uchip.mid .umeter span{background:#ffb84d}.uchip.high,.uchip.over{background:#a61e1e}.uchip.high .umeter span,.uchip.over .umeter span{background:#fff}
 .uchip a.ufix{color:#7fe3f5;font-weight:700}
 @media(max-width:640px){.uchip{font-size:.7rem;padding:.2rem .55rem}.uchip b,.uchip .umeter{display:none}}
-@media(min-width:1100px){
-  .team .agentbar{grid-template-columns:repeat(8,minmax(0,1fr));gap:.45rem}
-  .team .agentbtn{padding:.5rem .55rem}
-  .team .agentbtn strong{font-size:.86rem;display:flex;flex-wrap:wrap;align-items:center;gap:.2rem}
-  .team .agentbtn small{font-size:.68rem}
-  .team .agentbtn .live,.team .agentbtn .halt{margin-left:0;font-size:.6rem}
-  .team .counts{gap:.2rem}.team .cnt{font-size:.64rem;padding:.05rem .35rem}
-}
+/* Team list (Cem, 2026-12-31): how each agent works is written on its card, so the cards are wide. */
+.team .agentbar{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.team .agentbtn .counts{margin-top:auto;padding-top:.5rem}
+.wmode{display:flex;flex-direction:column;gap:.4rem;margin:.45rem 0 0;padding:.6rem .7rem;border-radius:10px;background:#F4FBFF;font-size:.8rem;line-height:1.45;color:var(--ink)}
+.wmode b{color:var(--navy)}.wmode i{display:block;font-style:normal;font-weight:700;font-size:.72rem;color:var(--muted)}
+.agentdetail>.wmode{margin:.8rem 0}
+.teamhow{margin:0 0 1rem;padding:.9rem 1rem;border:1px solid var(--line);border-radius:14px;background:#F4FBFF;font-size:.88rem}
+.teamhow h3{margin:0 0 .3rem}.teamhow p{margin:.3rem 0;max-width:75ch}
+.teamhow ol{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0;padding:0;list-style:none;counter-reset:how}
+.teamhow li{counter-increment:how;padding:.25rem .7rem;border-radius:99px;background:var(--navy);color:#fff;font-weight:700;font-size:.78rem}
+.teamhow li::before{content:counter(how) ". "}
 details.notready{margin-top:1rem;border:1px dashed #f0c36d;border-radius:14px;background:#fffaf0}
 details.notready>summary{font:700 .95rem "Plus Jakarta Sans",sans-serif;color:var(--warn);padding:.7rem 1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 details.notready>summary small{flex-basis:100%;font-weight:500;color:var(--muted);font-size:.8rem}

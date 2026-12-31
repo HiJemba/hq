@@ -39,7 +39,7 @@
   const MAX_FILES_SHOWN = 4, MAX_PATCH_LINES = 40, EXCERPT = 600, LOG_VISIBLE = 5;
   const MAX_ORDER = 60000, MAX_NOTE = 10000;  // characters; GitHub itself takes 65,536 per record. Never cut a text silently (Cem, 2026-12-25).
 
-  const {TEXT, ROSTER} = window.HQ_I18N;
+  const {TEXT, ROSTER, TEAM} = window.HQ_I18N;
   const AGENT_IDS = ROSTER.map(r => r[0]);
   let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "tr";
   let t = TEXT[lang];
@@ -774,7 +774,12 @@
   };
   const role = (row) => lang === "tr" ? row[1] : row[2];
   const roleOf = (agent) => { const row = ROSTER.find(r => r[0] === agent); return row ? role(row) : ""; };
-  const sched = (row) => lang === "tr" ? row[3] : row[4];
+  const starts = (row) => lang === "tr" ? row[3] : row[4];
+  // How an agent works (config/team-working-mode.json): what starts it, what it does, when it stops.
+  const modeHtml = (agent, all) => {
+    const m = TEAM[lang].agents[agent], rows = [[t.runs_at, m.starts], [t.wm_works, m.works], [t.wm_stops, m.stops], ...(all ? [[t.wm_hands, m.hands_to]] : [])];
+    return `<span class="wmode"><b>${esc(TEAM[lang].label)}</b>${rows.map(([k, v]) => `<span><i>${esc(k)}</i>${esc(v)}</span>`).join("")}</span>`;
+  };
 
   function diffHtml(patch) {
     return patch.split("\n").map(l => `<span class="${l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l)}</span>`).join("");
@@ -887,7 +892,7 @@
       const halted = wf.emergency_stop || (wf.stopped || []).includes(agent);
       const cls = (myPrs.length ? " hot" : "") + (report.running ? " running" : "") + (halted ? " halted" : "");
       buttons.push(`<a class="agentbtn${cls}" href="#agent-${agent}"><strong>${agent}${report.running ? `<span class="live">${esc(t.live)}</span>` : ""}` +
-        `${halted ? `<span class="halt">${esc(t.wf_stopped)}</span>` : ""}</strong><small>${esc(role(row))}</small>` +
+        `${halted ? `<span class="halt">${esc(t.wf_stopped)}</span>` : ""}</strong><small>${esc(role(row))}</small>${modeHtml(agent)}` +
         `<span class="counts"><span class="cnt">${st.total} ${esc(t.brought)}</span><span class="cnt ok">${st.merged} ${esc(t.approved)}</span>` +
         `<span class="cnt${myPrs.length ? " on" : ""}">${myPrs.length} ${esc(t.waiting)}</span><span class="cnt${myTasks.length ? " on" : ""}">${myTasks.length} ${esc(t.open_tasks)}</span></span></a>`);
       const none = `<li class="muted">${esc(t.none)}</li>`;
@@ -896,8 +901,8 @@
       const done = d.recent.filter(r => r.agent === agent).slice(0, 6).map(r =>
         `<li><span class="badge ${r.merged ? "check-passing" : "check-failing"}">${esc(r.merged ? t.merged_tag : t.rejected_tag)}</span> ${link(r.url, `${r.repo} #${r.number} · ${r.title}`)} <small class="muted">${esc(String(r.closed_at || "").slice(0, 10))}</small></li>`).join("") || none;
       details.push(`<section class="panel agentdetail" id="agent-${agent}"><div class="prtop"><div class="who"><span class="av">${agent}</span>` +
-        `<div><h3>${esc(role(row))}</h3><small>${esc(t.runs_at)}: ${esc(sched(row))} · ${esc(t.last_run)}: ${esc(report.last_report_at ? fmtDate(report.last_report_at) : t.never)}</small></div></div>` +
-        `<a class="back" href="#team">✕ ${esc(t.close_detail)}</a></div><h4>${esc(t.latest_report)}${report.last_report_at ? ` <small class="muted">${esc(fmtDate(report.last_report_at))}</small>` : ""}</h4>${report.body ? `<div class="md">${md(report.body)}</div>` : `<p>${esc(t.never)}</p>`}<p>${report.issue_url ? link(report.last_report_url || report.issue_url, t.open_report) : ""}</p>` +
+        `<div><h3>${esc(role(row))}</h3><small>${esc(t.last_run)}: ${esc(report.last_report_at ? fmtDate(report.last_report_at) : t.never)}</small></div></div>` +
+        `<a class="back" href="#team">✕ ${esc(t.close_detail)}</a></div>${modeHtml(agent, true)}<h4>${esc(t.latest_report)}${report.last_report_at ? ` <small class="muted">${esc(fmtDate(report.last_report_at))}</small>` : ""}</h4>${report.body ? `<div class="md">${md(report.body)}</div>` : `<p>${esc(t.never)}</p>`}<p>${report.issue_url ? link(report.last_report_url || report.issue_url, t.open_report) : ""}</p>` +
         `<div class="fields"><div><h4>${esc(t.agent_prs)}</h4><ul>${prItems}</ul></div><div><h4>${esc(t.agent_tasks)}</h4><ul>${taskItems}</ul></div>` +
         `<div><h4>${esc(t.recent_done)} (${st.merged} ${esc(t.approved)}, ${st.rejected} ${esc(t.rejected)})</h4><ul>${done}</ul></div></div>` +
         (`<h4>${esc(t.write_agent)}</h4><form class="taskform" data-agent-task="${agent}"><textarea name="text" rows="3" data-max="${MAX_ORDER}" required></textarea>` +
@@ -906,7 +911,9 @@
     const running = d.reports.filter(r => r.running).map(r => r.agent);
     const status = running.length ? `<p class="livebar on"><span class="dot"></span>${esc(t.running_now)}: <strong>${esc(running.join(", "))}</strong></p>`
                                   : `<p class="livebar"><span class="dot"></span>${esc(t.running_none)}</p>`;
-    return `<section class="panel team" id="team"><h2 class="withcount">${esc(t.team)}<span id="uchip" class="uchip" role="status"></span></h2>${status}<div class="agentbar">${buttons.join("")}</div></section>${details.join("")}`;
+    const m = TEAM[lang], how = `<div class="teamhow"><h3>${esc(m.title)}</h3><p>${esc(m.text)}</p><ol>${m.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` +
+      `<p>${esc(m.start_note)} <strong>${esc(m.never)}</strong></p></div>`;
+    return `<section class="panel team" id="team"><h2 class="withcount">${esc(t.team)}<span id="uchip" class="uchip" role="status"></span></h2>${status}${how}<div class="agentbar">${buttons.join("")}</div></section>${details.join("")}`;
   }
 
   // When a list is empty, point to the other list that still waits for the person.
@@ -970,7 +977,7 @@
   }
 
   function newOrderPanel() {
-    const boxes = ROSTER.map(r => `<label class="pick"><input type="checkbox" name="agents" value="${r[0]}"><span><strong>${r[0]}</strong> · ${esc(role(r))}</span></label>`).join("");
+    const boxes = ROSTER.map(r => `<label class="pick"><input type="checkbox" name="agents" value="${r[0]}"${r[0] === "NEXUS" ? " checked" : ""}><span><strong>${r[0]}</strong> · ${esc(role(r))}</span></label>`).join("");
     return `<section class="panel neworder" id="new-order"><h2>${esc(t.new_order)}</h2><p class="sub">${esc(t.new_order_hint)}</p>` +
       `<form class="taskform" data-new-order><textarea name="text" rows="5" data-max="${MAX_ORDER}" required></textarea>` +
       (viewer() ? "" : `<div class="shots"><label class="ghost shotbtn">${esc(t.add_shot)}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-shot-input hidden></label>` +
@@ -989,7 +996,7 @@
         : report.running ? `<span class="badge check-passing">${esc(t.live)}</span>` : `<span class="badge">${esc(t.wf_active)}</span>`;
       const btn = viewer() ? "" : stopped ? `<button class="ghost" type="button" data-wf="start" data-agent="${agent}">${esc(t.wf_start)}</button>`
                           : `<button class="danger" type="button" data-wf="stop" data-agent="${agent}">${esc(t.wf_stop)}</button>`;
-      return `<tr><td><strong>${agent}</strong></td><td>${esc(role(row))}</td><td>${esc(sched(row))}</td><td>${esc(report.last_report_at ? fmtDate(report.last_report_at) : t.never)}</td><td>${state}</td><td>${btn}</td></tr>`;
+      return `<tr><td><strong>${agent}</strong></td><td>${esc(role(row))}</td><td>${esc(starts(row))}</td><td>${esc(report.last_report_at ? fmtDate(report.last_report_at) : t.never)}</td><td>${state}</td><td>${btn}</td></tr>`;
     }).join("");
     const banner = viewer() ? (wf.emergency_stop ? `<div class="estop on"><strong>${esc(t.wf_emergency_on)}</strong></div>` : "") : wf.emergency_stop
       ? `<div class="estop on"><strong>${esc(t.wf_emergency_on)}</strong><button class="primary" type="button" data-wf="emergency_resume">${esc(t.wf_resume_all)}</button></div>`
@@ -1165,7 +1172,7 @@
 
   PROJECTS.use({gh, repo: REPORT_REPO, esc, md, mdInline, link, excerpt, labelsOf, lang: () => lang, agents: AGENT_IDS, role: roleOf, fmtDate, readAt: () => updatedAt, orderText: (issue) => workSummary(issue).text, viewer, suggestForm, suggestionHtml});
   // The slides follow the panel itself: its pages with their names and numbers, the agents and the stop switch.
-  GUIDE.use({lang: () => lang, roster: () => ROSTER.map(r => [r[0], role(r), sched(r)]), names: (id) => SERVICES.names(id), stopped: () => !!(data && data.workforce && data.workforce.emergency_stop),
+  GUIDE.use({lang: () => lang, roster: () => ROSTER.map(r => [r[0], role(r), starts(r)]), names: (id) => SERVICES.names(id), stopped: () => !!(data && data.workforce && data.workforce.emergency_stop),
     worlds: () => worlds(data).map(w => ({label: w.label, pages: w.pages().map(p => ({id: p.id, label: p.label, count: p.count}))}))});
 
   function render() {
