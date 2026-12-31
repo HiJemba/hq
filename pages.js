@@ -321,7 +321,7 @@
       const [pc, cl] = await Promise.all([read(BRANCH).catch(e => { if (e.status !== 404 || !CLOUDY.includes(w)) throw e; return null; }), CLOUDY.includes(w) && cloudHas[w] !== false ? read(CLOUD_BRANCH).catch(e => { if (e.status === 404 && g === gen) cloudHas[w] = false; return null; }) : null]);
       if (g !== gen) return; if (cl) cloudHas[w] = true; if (!pc && !cl) throw Object.assign(new Error("404"), {status: 404});
       const next = newest(pc, cl), was = JSON.stringify(data[w]);
-      if (silent && Date.parse(next.at) > silent) silent = 0;
+      if (silent && pc && Date.parse(pc.at) > silent) silent = 0; // GitHub's own copy says nothing about the computer
       data[w] = next; errors[w] = "";
       const l = next.last;
       if (pending && pending.page === w && pending.cloud && next.by === "cloud" && Date.parse(next.at) > pending.at) { pending = null; ctx.toast(T("refreshed")); repaint(); }
