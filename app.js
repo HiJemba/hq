@@ -21,8 +21,6 @@
   const RECIPIENTS_PATH = "meeting-recipients.json";
   const STATE_PATH = "agent-state.json";
   const USAGE_PATH = "actions-usage.json";
-  const ENTERPRISE = "hijemba";
-  const DEFAULT_INCLUDED = 50000;  // shown (marked "default") only until GitHub reports the plan's included minutes
   const USAGE_PUBLISH_MS = 30 * 60 * 1000;
   const RUNNING_LABEL = "calisiyor";
   const RUNNING_MAX_MS = 90 * 60 * 1000;
@@ -370,7 +368,7 @@
   }
 
   // GitHub Actions minutes this month. An org admin's token reads GitHub's own billing summary
-  // (organization, else enterprise) and refreshes the shared hq-data copy; everyone else reads that copy.
+  // and refreshes the shared hq-data copy; everyone else reads that copy.
   function billingMinutes(summary) {
     const items = summary && summary.usageItems;
     if (!Array.isArray(items)) return null;
@@ -384,21 +382,16 @@
   }
 
   // GitHub's own numbers first: the Actions billing endpoint gives used AND included minutes,
-  // the enhanced-billing summary gives used only. Organization, then enterprise.
+  // the enhanced-billing summary gives used only. No limit is ever typed in here (Cem, 2026-12-31).
   async function githubBilling(now) {
-    for (const scope of [`orgs/${OWNER}`, `enterprises/${ENTERPRISE}`]) {
-      try {
-        const d = await gh(`${scope}/settings/billing/actions`);
-        if (typeof d.total_minutes_used === "number") return {used: Math.round(d.total_minutes_used), included: Number(d.included_minutes) > 0 ? Number(d.included_minutes) : null};
-      } catch (_) { /* retired or no permission: try the next source */ }
-    }
-    const q = `year=${now.getUTCFullYear()}&month=${now.getUTCMonth() + 1}&product=actions`;
-    for (const scope of [`organizations/${OWNER}`, `enterprises/${ENTERPRISE}`]) {
-      try {
-        const used = billingMinutes(await gh(`${scope}/settings/billing/usage/summary?${q}`));
-        if (used !== null) return {used, included: null};
-      } catch (_) { /* next */ }
-    }
+    try {
+      const d = await gh(`orgs/${OWNER}/settings/billing/actions`);
+      if (typeof d.total_minutes_used === "number") return {used: Math.round(d.total_minutes_used), included: Number(d.included_minutes) > 0 ? Number(d.included_minutes) : null};
+    } catch (_) { /* retired or no permission: try the next source */ }
+    try {
+      const used = billingMinutes(await gh(`organizations/${OWNER}/settings/billing/usage/summary?year=${now.getUTCFullYear()}&month=${now.getUTCMonth() + 1}&product=actions`));
+      if (used !== null) return {used, included: null};
+    } catch (_) { /* no permission */ }
     return null;
   }
 
@@ -451,8 +444,8 @@
     const resets = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
     const shared = await readData(USAGE_PATH, null).catch(() => ({sha: null, value: null}));
     const old = shared.value || {};
-    const knownIncluded = old.included_source === "github" && Number(old.included_minutes) > 0 ? Number(old.included_minutes) : null;
-    const base = {included_minutes: knownIncluded || DEFAULT_INCLUDED, included_source: knownIncluded ? "github" : "config", resets_on: old.resets_on || resets};
+    const known = old.included_source === "github" && Number(old.included_minutes) > 0;  // a limit GitHub itself reported with the last reading
+    const base = {included_minutes: known ? Number(old.included_minutes) : null, included_source: known ? "github" : null, resets_on: old.resets_on || resets};
     const usage = typeof old.used_minutes === "number" ? {...old, ...base} : null;
     const fresh_enough = old.source === "billing" && old.updated_at && now - new Date(old.updated_at) < USAGE_PUBLISH_MS;
     if (fresh_enough && usage) return usage;
@@ -467,16 +460,16 @@
           const fresh = {...base, used_minutes: est.used, today_minutes: est.today, by_repo: est.by_repo, source: "estimate",
                          updated_at: new Date().toISOString().slice(0, 19) + "Z", resets_on: resets};
           if (data) { data.usage = fresh; paintUsage(data); }
-          return readData(USAGE_PATH, null).then(cur => writeData(USAGE_PATH, fresh, cur.sha, `HQ web panel: Actions usage ${fresh.used_minutes}/${fresh.included_minutes} min (estimate)`));
+          return readData(USAGE_PATH, null).then(cur => writeData(USAGE_PATH, fresh, cur.sha, `HQ web panel: Actions usage ${fresh.used_minutes} min (estimate)`));
         }).catch(() => {}).finally(() => { estimating = false; });
       }
       return usage || {missing: true, ...base};
     }
     const fresh = {used_minutes: live.used, updated_at: now.toISOString().slice(0, 19) + "Z", source: "billing", resets_on: resets,
-                   ...(live.included ? {included_minutes: live.included, included_source: "github"} : {included_minutes: base.included_minutes, included_source: base.included_source})};
+                   included_minutes: live.included, included_source: live.included ? "github" : null};
     const age = old.updated_at ? now - new Date(old.updated_at) : Infinity;
     if (old.source !== "billing" || ((old.used_minutes !== fresh.used_minutes || old.included_minutes !== fresh.included_minutes) && age >= USAGE_PUBLISH_MS)) {
-      writeData(USAGE_PATH, fresh, shared.sha, `HQ web panel: Actions usage ${fresh.used_minutes}/${fresh.included_minutes} min`).catch(() => {});
+      writeData(USAGE_PATH, fresh, shared.sha, `HQ web panel: Actions usage ${fresh.used_minutes} min`).catch(() => {});
     }
     return fresh;
   }
@@ -796,7 +789,7 @@
     if (!el || !u) return;
     const tr = lang === "tr", unit = tr ? "dk" : "min";
     const num = (n) => Math.round(n).toLocaleString(tr ? "tr-TR" : "en-CA");
-    const inc = Number(u.included_minutes) || DEFAULT_INCLUDED;
+    const inc = u.included_source === "github" ? Number(u.included_minutes) || 0 : 0;
     if (u.missing || typeof u.used_minutes !== "number") {
       el.className = "uchip";
       el.innerHTML = `<b>Actions</b> ${esc(tr ? (viewer() ? "sayı yok" : "hesaplanıyor…") : (viewer() ? "no number" : "counting…"))}`;
@@ -805,7 +798,7 @@
     const ratio = inc ? u.used_minutes / inc : 0, pct = Math.round(ratio * 100);
     const level = ratio >= 1 ? "over" : ratio >= 0.9 ? "high" : ratio >= 0.7 ? "mid" : "ok";
     const upd = u.updated_at ? new Date(u.updated_at) : null;
-    const tip = [`${t.minutes}: ${num(u.used_minutes)} / ${num(inc)} ${unit}`,
+    const tip = [`${t.minutes}: ${num(u.used_minutes)}${inc ? ` / ${num(inc)}` : ""} ${unit}`,
       u.source === "estimate" ? (tr ? "tahmini" : "estimated") : (tr ? "GitHub faturalama verisi" : "GitHub billing data"),
       typeof u.today_minutes === "number" ? `${tr ? "bugün" : "today"}: ${num(u.today_minutes)} ${unit}` : "",
       u.resets_on ? `${tr ? "sıfırlanma" : "resets"}: ${u.resets_on}` : "",
@@ -813,10 +806,10 @@
       level === "over" ? (tr ? "Limit doldu: GitHub testleri ay başına kadar durur." : "Limit reached: GitHub tests stop until the month resets.") : ""].filter(Boolean).join(" · ");
     el.className = `uchip ${level}`;
     el.title = tip;
-    el.innerHTML = `<b>GitHub Actions</b> <strong>${num(u.used_minutes)}</strong> / ${num(inc)} ${unit} · ${tr ? "%" + pct : pct + "%"}` +
-      `${u.source === "estimate" ? ` <i>(${tr ? "tahmini" : "est."})</i>` : ""}<span class="umeter" aria-hidden="true"><span></span></span>` +
+    el.innerHTML = `<b>GitHub Actions</b> <strong>${num(u.used_minutes)}</strong>${inc ? ` / ${num(inc)} ${unit} · ${tr ? "%" + pct : pct + "%"}` : ` ${unit} · ${tr ? "bu ay" : "this month"}`}` +
+      `${u.source === "estimate" ? ` <i>(${tr ? "tahmini" : "est."})</i>` : ""}${inc ? `<span class="umeter" aria-hidden="true"><span></span></span>` : ""}` +
       (u.source === "estimate" && !viewer() ? ` <a class="ufix" href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">${tr ? "izin ekle" : "add permission"}</a>` : "");
-    el.querySelector(".umeter span").style.width = `${Math.min(100, Math.max(pct, 1))}%`;
+    if (inc) el.querySelector(".umeter span").style.width = `${Math.min(100, Math.max(pct, 1))}%`;
   }
 
   function kpis(d) {
